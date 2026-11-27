@@ -169,6 +169,13 @@
 			"when": 1793701796637,
 			"tag": "0023_meetups",
 			"breakpoints": true
+		},
+		{
+			"idx": 24,
+			"version": "7",
+			"when": 1793701796638,
+			"tag": "0024_events",
+			"breakpoints": true
 		}
 	]
 }
