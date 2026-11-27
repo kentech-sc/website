@@ -3,15 +3,19 @@ import { randomInt } from 'node:crypto';
 import type {
 	EventEntity,
 	EventPlayEntity,
+	EventPlayId,
 	EventTicketEntity,
+	EventTicketId,
 	PinballOutcome
 } from '$lib/types/event.type.js';
 import type { ReviewEntity } from '$lib/types/review.type.js';
 import type { User, UserId } from '$lib/types/user.type.js';
 
 import * as EventRepository from '$lib/repositories/event.repository.js';
+import * as UserRepository from '$lib/repositories/user.repository.js';
 import * as EventRule from '$lib/rules/event.rule.js';
 import { AppError, assertRule } from '$lib/server/errors.js';
+import { assertUuid } from '$lib/server/id.js';
 import { CURRENT_EVENT_SLUG, getEventPhase } from '$lib/shared/event.js';
 import { PINBALL_ENGINE_VERSION } from '$lib/shared/pinball/engine.js';
 import { SEED_POOL } from '$lib/shared/pinball/seed-pool.js';
@@ -94,4 +98,88 @@ export async function play(user: User, nowIso: string): Promise<EventPlayEntity>
 		}
 		throw error;
 	}
+}
+
+function requireReason(reasonInput: string, message: string): string {
+	const reason = reasonInput.trim();
+	if (!reason) throw new AppError(APP_ERROR.BAD_REQUEST, message);
+	return reason;
+}
+
+async function getWinPlay(playId: EventPlayId): Promise<EventPlayEntity> {
+	assertUuid(playId, '존재하지 않는 당첨입니다.');
+	const play = await EventRepository.findPlayById(playId);
+	if (!play || play.outcome !== 'win') {
+		throw new AppError(APP_ERROR.NOT_FOUND, '존재하지 않는 당첨입니다.');
+	}
+	return play;
+}
+
+/** 관리 화면용. 권한을 확인하고 이번 이벤트를 돌려준다. */
+export async function getManagedEvent(user: User): Promise<EventEntity> {
+	assertRule(EventRule.canManageEvent(user));
+	return await getCurrentEvent();
+}
+
+/** 수령 완료를 체크하거나 되돌린다. 취소된 당첨은 바꾸지 않는다. */
+export async function setClaimed(user: User, playId: EventPlayId, claimed: boolean) {
+	assertRule(EventRule.canManageEvent(user));
+	const before = await getWinPlay(playId);
+	const after = await EventRepository.setClaimed(playId, claimed ? user.id : null, claimed);
+	if (!after) throw new AppError(APP_ERROR.INVALID_STATE, '이미 취소된 당첨입니다.');
+	return { before, after };
+}
+
+/** 호출하는 usecase의 트랜잭션 안에서 부른다. 취소와 당첨 수 감소가 함께 반영된다. */
+export async function cancelWin(user: User, playId: EventPlayId, reasonInput: string) {
+	assertRule(EventRule.canManageEvent(user));
+	const reason = requireReason(reasonInput, '취소 사유를 입력해 주세요.');
+	const before = await getWinPlay(playId);
+	// 조건부 UPDATE는 한 번만 성공하므로, 두 관리자가 동시에 눌러도 당첨 수는 한 번만 준다.
+	const after = await EventRepository.cancelWin(playId, user.id, reason);
+	if (!after) {
+		throw new AppError(APP_ERROR.INVALID_STATE, '수령 완료되었거나 이미 취소된 당첨입니다.');
+	}
+	await EventRepository.decrementWinnerCount(after.eventId);
+	return { before, after };
+}
+
+export async function voidTicket(user: User, ticketId: EventTicketId, reasonInput: string) {
+	assertRule(EventRule.canManageEvent(user));
+	const reason = requireReason(reasonInput, '무효 사유를 입력해 주세요.');
+	assertUuid(ticketId, '존재하지 않는 응모권입니다.');
+	const before = await EventRepository.findTicketById(ticketId);
+	if (!before) throw new AppError(APP_ERROR.NOT_FOUND, '존재하지 않는 응모권입니다.');
+	const after = await EventRepository.voidTicket(ticketId, user.id, reason);
+	if (!after) {
+		throw new AppError(APP_ERROR.INVALID_STATE, '이미 사용했거나 무효가 된 응모권입니다.');
+	}
+	return { before, after };
+}
+
+/**
+ * 응모를 제한하고 그 사람의 미사용 응모권을 모두 무효로 한다.
+ * 이미 제한되어 있으면 `block`이 `null`이고, 남은 미사용 응모권만 무효로 한다.
+ */
+export async function blockUser(user: User, targetUserId: UserId, reasonInput: string) {
+	assertRule(EventRule.canManageEvent(user));
+	const reason = requireReason(reasonInput, '제한 사유를 입력해 주세요.');
+	assertUuid(targetUserId, '존재하지 않는 사용자입니다.');
+	if (!(await UserRepository.findUserById(targetUserId))) {
+		throw new AppError(APP_ERROR.NOT_FOUND, '존재하지 않는 사용자입니다.');
+	}
+	const event = await getCurrentEvent();
+	const block = await EventRepository.createBlock({
+		eventId: event.id,
+		userId: targetUserId,
+		blockedBy: user.id,
+		reason
+	});
+	const voidedTickets = await EventRepository.voidUnusedTickets(
+		event.id,
+		targetUserId,
+		user.id,
+		reason
+	);
+	return { block, voidedTickets };
 }

@@ -15,7 +15,8 @@ export const load = withLoadErrorHandling(async ({ locals }) => {
 		!permissions.canSendPush &&
 		!permissions.canManageUsers &&
 		!permissions.canManageBanner &&
-		!permissions.canCleanup
+		!permissions.canCleanup &&
+		!permissions.canManageEvent
 	) {
 		throw new AppError(APP_ERROR.FORBIDDEN, '사이트를 관리할 권한이 없습니다.');
 	}

@@ -13,7 +13,8 @@ export function getAdminPermissions(user: User) {
 		canManageUsers: hasCapability(user, 'user.manage'),
 		canSendPush: hasCapability(user, 'push.send'),
 		canManageBanner: hasCapability(user, 'banner.manage'),
-		canCleanup: hasCapability(user, 'system.cleanup')
+		canCleanup: hasCapability(user, 'system.cleanup'),
+		canManageEvent: hasCapability(user, 'event.manage')
 	};
 }
 

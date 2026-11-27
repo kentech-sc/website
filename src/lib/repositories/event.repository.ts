@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gt, isNull, lt, sql } from 'drizzle-orm';
 
 import { firstOrNull } from './repository.utils.js';
 
@@ -8,13 +8,21 @@ import type {
 	EventEntity,
 	EventId,
 	EventPlayEntity,
+	EventPlayId,
 	EventTicketEntity,
 	EventTicketId
 } from '$lib/types/event.type.js';
 import type { ReviewId } from '$lib/types/review.type.js';
 import type { UserId } from '$lib/types/user.type.js';
 
-import { eventBlocks, eventPlays, events, eventTickets } from '$lib/server/database/schema.js';
+import {
+	eventBlocks,
+	eventPlays,
+	events,
+	eventTickets,
+	userProfiles,
+	users
+} from '$lib/server/database/schema.js';
 import { getDatabase } from '$lib/server/db.js';
 
 export type EventTicketCreate = {
@@ -142,6 +150,145 @@ export async function countUnusedTickets(eventId: EventId, userId: UserId): Prom
 		.from(eventTickets)
 		.where(unusedTicketOf(eventId, userId));
 	return result?.count ?? 0;
+}
+
+export type EventBlockCreate = Pick<
+	EventBlockEntity,
+	'eventId' | 'userId' | 'blockedBy' | 'reason'
+>;
+
+export type EventWinner = {
+	play: EventPlayEntity;
+	nickname: string;
+	realName: string;
+	email: string;
+};
+
+function activeWinOf(playId: EventPlayId) {
+	return and(
+		eq(eventPlays.id, playId),
+		eq(eventPlays.outcome, 'win'),
+		isNull(eventPlays.cancelledAt)
+	);
+}
+
+export async function findPlayById(playId: EventPlayId): Promise<EventPlayEntity | null> {
+	const rows = await getDatabase().select().from(eventPlays).where(eq(eventPlays.id, playId));
+	return firstOrNull(rows);
+}
+
+export async function findTicketById(ticketId: EventTicketId): Promise<EventTicketEntity | null> {
+	const rows = await getDatabase().select().from(eventTickets).where(eq(eventTickets.id, ticketId));
+	return firstOrNull(rows);
+}
+
+/** 취소된 당첨도 포함한다. 최신순. */
+export async function findWinners(eventId: EventId): Promise<EventWinner[]> {
+	return await getDatabase()
+		.select({
+			play: getTableColumns(eventPlays),
+			nickname: users.nickname,
+			realName: userProfiles.realName,
+			email: userProfiles.email
+		})
+		.from(eventPlays)
+		.innerJoin(users, eq(users.id, eventPlays.userId))
+		.innerJoin(userProfiles, eq(userProfiles.userId, eventPlays.userId))
+		.where(and(eq(eventPlays.eventId, eventId), eq(eventPlays.outcome, 'win')))
+		.orderBy(desc(eventPlays.createdAt), desc(eventPlays.id));
+}
+
+/** 취소되지 않은 당첨만 바꾼다. 아니면 `null`. */
+export async function setClaimed(
+	playId: EventPlayId,
+	adminId: UserId | null,
+	claimed: boolean
+): Promise<EventPlayEntity | null> {
+	const rows = await getDatabase()
+		.update(eventPlays)
+		.set(
+			claimed ? { claimedAt: sql`now()`, claimedBy: adminId } : { claimedAt: null, claimedBy: null }
+		)
+		.where(activeWinOf(playId))
+		.returning();
+	return firstOrNull(rows);
+}
+
+/** 수령 전이고 취소되지 않은 당첨만 취소한다. 동시에 눌러도 한 번만 성공한다. 아니면 `null`. */
+export async function cancelWin(
+	playId: EventPlayId,
+	adminId: UserId,
+	reason: string
+): Promise<EventPlayEntity | null> {
+	const rows = await getDatabase()
+		.update(eventPlays)
+		.set({ cancelledAt: sql`now()`, cancelledBy: adminId, cancelReason: reason })
+		.where(and(activeWinOf(playId), isNull(eventPlays.claimedAt)))
+		.returning();
+	return firstOrNull(rows);
+}
+
+/** 최신순. */
+export async function findTicketsByUser(
+	eventId: EventId,
+	userId: UserId
+): Promise<EventTicketEntity[]> {
+	return await getDatabase()
+		.select()
+		.from(eventTickets)
+		.where(and(eq(eventTickets.eventId, eventId), eq(eventTickets.userId, userId)))
+		.orderBy(desc(eventTickets.createdAt), desc(eventTickets.id));
+}
+
+/** 미사용·미무효 응모권만 무효로 한다. 아니면 `null`. */
+export async function voidTicket(
+	ticketId: EventTicketId,
+	adminId: UserId,
+	reason: string
+): Promise<EventTicketEntity | null> {
+	const rows = await getDatabase()
+		.update(eventTickets)
+		.set({ voidedAt: sql`now()`, voidedBy: adminId, voidReason: reason })
+		.where(
+			and(eq(eventTickets.id, ticketId), isNull(eventTickets.usedAt), isNull(eventTickets.voidedAt))
+		)
+		.returning();
+	return firstOrNull(rows);
+}
+
+export async function voidUnusedTickets(
+	eventId: EventId,
+	userId: UserId,
+	adminId: UserId,
+	reason: string
+): Promise<EventTicketEntity[]> {
+	return await getDatabase()
+		.update(eventTickets)
+		.set({ voidedAt: sql`now()`, voidedBy: adminId, voidReason: reason })
+		.where(unusedTicketOf(eventId, userId))
+		.returning();
+}
+
+/** 이미 제한되어 있으면 `null`. */
+export async function createBlock(input: EventBlockCreate): Promise<EventBlockEntity | null> {
+	const rows = await getDatabase()
+		.insert(eventBlocks)
+		.values(input)
+		.onConflictDoNothing({ target: [eventBlocks.eventId, eventBlocks.userId] })
+		.returning();
+	return firstOrNull(rows);
+}
+
+/** `issued`는 무효가 된 응모권도 센다. */
+export async function getTicketStats(eventId: EventId): Promise<{ issued: number; used: number }> {
+	const [result] = await getDatabase()
+		.select({
+			issued: sql<number>`count(*)::int`,
+			used: sql<number>`count(${eventTickets.usedAt})::int`
+		})
+		.from(eventTickets)
+		.where(eq(eventTickets.eventId, eventId));
+	return { issued: result?.issued ?? 0, used: result?.used ?? 0 };
 }
 
 /** 최신순. */
