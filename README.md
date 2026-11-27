@@ -30,6 +30,8 @@ KENTECH 학생회 웹사이트 저장소입니다. 내부 개발자 기준으로
   - 순위표에서 프로필에 등록한 하우스를 닉네임 앞에 표시
   - 주간 집계는 월요일 00:00 KST 기준이며, 동점은 공동 순위로 표시
   - 배포 환경에서 `npm run db:migrate`로 `0022_minigames`까지 적용
+- 행사
+  - `/events/draw`: 강의평가 응모권 핀볼 추첨 화면. 같은 시드면 같은 결과가 나오는 결정적 물리(`src/lib/shared/pinball`). 아직 시제품 입력값으로 동작하고 DB와 연결되지 않음
 - 프로필 및 운영 관리
   - `/profile`
 - `/life/meetups` (로그인 후 공유 링크로 돌아오도록 `redirectTo`를 붙입니다)
@@ -189,6 +191,7 @@ Google 로그인을 사용하되 `@kentech.ac.kr` Workspace 계정만 허용합�
 - `/channel/feedback/new`
 - `/academic`
 - `/profile`
+- `/life/meetups`, `/events` (로그인 후 원래 링크로 돌아옴)
 - `/boards/free/new`, `/boards/notice/new`, `/bylaws/new`
 - `/boards/free/[postId]/edit`, `/boards/notice/[postId]/edit`, `/bylaws/[postId]/edit`
 

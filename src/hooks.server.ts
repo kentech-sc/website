@@ -90,7 +90,8 @@ const authorizationHandle: Handle = async ({ event, resolve }) => {
 	}
 
 	// 일정 조율은 단톡방에 공유된 링크로 들어오므로, 로그인 뒤 그 링크로 돌려보낸다.
-	if (event.url.pathname.startsWith('/life/meetups')) {
+	// 추첨 화면도 공지 링크로 들어오므로 같은 방식으로 돌려보낸다.
+	if (event.url.pathname.startsWith('/life/meetups') || event.url.pathname.startsWith('/events')) {
 		throw redirect(303, `/signin?redirectTo=${encodeURIComponent(event.url.pathname)}`);
 	}
 
