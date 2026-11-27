@@ -38,7 +38,11 @@ test('무작위 시드 200개가 모두 시간 상한 안에 결승에 닿고 �
 
 test('어느 칸도 자연 도착 비율이 10% 미만이 아니다', () => {
 	const counts = [0, 0, 0, 0, 0];
-	for (let i = 0; i < 500; i++) counts[runHeadless(`d${i}`).slot]++;
+	for (let i = 0; i < 500; i++) {
+		const r = runHeadless(`d${i}`);
+		assert.ok(r.slot !== null, `seed d${i} timed out`);
+		counts[r.slot]++;
+	}
 	assert.ok(
 		counts.every((c) => c >= 50),
 		counts.join(',')

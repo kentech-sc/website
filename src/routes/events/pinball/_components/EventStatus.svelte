@@ -51,10 +51,13 @@
 				<dd>{unusedTickets}장</dd>
 			</div>
 		</dl>
+		{#if event.phase === 'closed'}
+			<p class="info">이벤트가 종료되었습니다. 참여해 주셔서 감사합니다.</p>
+		{/if}
 		{#if activeWin}
 			{@render claimNotice(activeWin)}
 		{:else if event.phase === 'closed'}
-			<p class="info">이벤트가 종료되었습니다. 참여해 주셔서 감사합니다.</p>
+			<!-- 종료 안내는 위에서 보여 줬다 -->
 		{:else if blocked}
 			<p class="warn">운영진 확인 결과 이번 이벤트 응모가 제한되었습니다.</p>
 		{:else if unusedTickets > 0}

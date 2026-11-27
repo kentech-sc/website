@@ -14,7 +14,7 @@
 	import PageHeader from '$components/PageHeader.svelte';
 	import { slotOutcome } from '$lib/shared/pinball/engine.js';
 
-	type Run = { playId: string; outcome: PinballOutcome; replay: boolean };
+	type Run = { playId: string; outcome: PinballOutcome; replay: boolean; cancelled: boolean };
 
 	let { data } = $props();
 
@@ -47,10 +47,11 @@
 			seed: string;
 			outcome: PinballOutcome;
 		};
-		await start({ playId, outcome, replay: false }, nextSeed);
+		await start({ playId, outcome, replay: false, cancelled: false }, nextSeed);
 	};
 
 	const bannerMessage = (current: Run) => {
+		if (current.cancelled) return '다시 보기 · 당첨 취소됨';
 		const text = current.outcome === 'win' ? '당첨! 커피 쿠폰(5,000원)' : '아쉽지만 꽝';
 		return current.replay ? `다시 보기 · ${text}` : text;
 	};
@@ -62,10 +63,19 @@
 		if (!current) return;
 		if (slot === null || slotOutcome(slot) !== current.outcome) {
 			Sentry.captureMessage('pinball replay mismatch', {
-				extra: { playId: current.playId, slot, serverOutcome: current.outcome }
+				extra: {
+					playId: current.playId,
+					slot,
+					serverOutcome: current.outcome,
+					replay: current.replay
+				}
 			});
 		}
-		result = { outcome: current.outcome, message: bannerMessage(current) };
+		// 취소된 당첨은 꽝 모양으로 띄워 폭죽이 터지지 않게 한다.
+		result = {
+			outcome: current.cancelled ? 'lose' : current.outcome,
+			message: bannerMessage(current)
+		};
 		if (!current.replay) void invalidateAll();
 	};
 </script>
@@ -108,7 +118,11 @@
 	<PlayHistory
 		plays={data.plays}
 		disabled={busy}
-		onreplay={(play) => start({ playId: play.id, outcome: play.outcome, replay: true }, play.seed)}
+		onreplay={(play) =>
+			start(
+				{ playId: play.id, outcome: play.outcome, replay: true, cancelled: play.cancelled },
+				play.seed
+			)}
 	/>
 </section>
 

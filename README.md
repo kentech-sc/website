@@ -32,6 +32,9 @@ KENTECH 학생회 웹사이트 저장소입니다. 내부 개발자 기준으로
   - 배포 환경에서 `npm run db:migrate`로 `0022_minigames`까지 적용
 - 행사
   - `/events/pinball`: 강의평가 이벤트 핀볼 즉석 추첨. 강의평가 1건에 응모권 1장, 도전 결과는 서버가 정하고 그 결과의 시드로 공을 굴려 보여 줌(결정적 물리, `src/lib/shared/pinball`)
+  - 기간은 2026-12-01 00:00 ~ 2026-12-08 18:00 KST, 당첨자는 20명까지이며 20명이 차면 일찍 끝남
+  - `/admin/events`: 당첨자·응모권 관리(수령 체크, 당첨 취소, 응모권 무효, 응모 제한). dev 관리자만 접근
+  - 시드 목록은 `npm run pinball:seeds`로 만든다. 물리를 바꾸면 `PINBALL_ENGINE_VERSION`을 올린 뒤 다시 만든다
 - 프로필 및 운영 관리
   - `/profile`
 - `/life/meetups` (로그인 후 공유 링크로 돌아오도록 `redirectTo`를 붙입니다)

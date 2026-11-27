@@ -77,7 +77,7 @@
 			border: var(--control-border-width) solid var(--gray-border);
 			border-radius: 0.4rem;
 			padding: 0.4rem 0.6rem;
-			font-size: 0.75rem;
+			font-size: 0.7rem;
 		}
 	}
 	.ticket-meta,
@@ -90,6 +90,6 @@
 	.hint,
 	.empty {
 		color: var(--gray-text);
-		font-size: 0.75rem;
+		font-size: 0.7rem;
 	}
 </style>

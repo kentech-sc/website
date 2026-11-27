@@ -15,12 +15,18 @@ import {
 // 칸 0·2·4 = 당첨, 1·3 = 꽝. 결과별 10개를 칸에 고르게 나눈다.
 const SLOT_TARGETS = [4, 5, 3, 5, 3];
 const MAX_SECONDS = 20;
+const MAX_TRIES = 200_000;
 const OUT_PATH = fileURLToPath(new URL('../src/lib/shared/pinball/seed-pool.ts', import.meta.url));
 
 const bySlot = SLOT_TARGETS.map(() => []);
 let tries = 0;
 while (bySlot.some((seeds, slot) => seeds.length < SLOT_TARGETS[slot])) {
 	tries++;
+	if (tries > MAX_TRIES) {
+		throw new Error(
+			`시드 ${MAX_TRIES}개를 굴려도 칸별 목표를 채우지 못했다. 물리 변경으로 도착 분포가 한쪽으로 쏠렸는지 확인한다.`
+		);
+	}
 	const seed = randomBytes(16).toString('hex');
 	const r = runHeadless(seed);
 	if (r.timeout || r.slot === null || r.steps * DT > MAX_SECONDS) continue;

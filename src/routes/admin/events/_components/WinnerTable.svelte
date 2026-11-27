@@ -135,7 +135,7 @@
 	}
 	table {
 		width: 100%;
-		font-size: 0.75rem;
+		font-size: 0.7rem;
 	}
 	th,
 	td {
@@ -155,6 +155,6 @@
 	}
 	.empty {
 		color: var(--gray-text);
-		font-size: 0.75rem;
+		font-size: 0.7rem;
 	}
 </style>

@@ -140,7 +140,9 @@ export async function cancelWin(user: User, playId: EventPlayId, reasonInput: st
 	if (!after) {
 		throw new AppError(APP_ERROR.INVALID_STATE, '수령 완료되었거나 이미 취소된 당첨입니다.');
 	}
-	await EventRepository.decrementWinnerCount(after.eventId);
+	// 실패하면 던져서 트랜잭션이 취소 처리까지 되돌리게 한다.
+	const decremented = await EventRepository.decrementWinnerCount(after.eventId);
+	if (!decremented) throw new AppError(APP_ERROR.INTERNAL, '당첨자 수를 줄이지 못했습니다.');
 	return { before, after };
 }
 
