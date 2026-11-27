@@ -16,6 +16,7 @@ import * as ReviewRepository from '$lib/repositories/review.repository.js';
 import { transaction } from '$lib/server/db.js';
 import * as ActivityLogService from '$lib/services/activity-log.service.js';
 import * as CourseService from '$lib/services/course.service.js';
+import * as EventService from '$lib/services/event.service.js';
 import * as PointService from '$lib/services/point.service.js';
 import * as ProfessorService from '$lib/services/professor.service.js';
 import * as ReviewService from '$lib/services/review.service.js';
@@ -111,6 +112,7 @@ export async function createReview(reviewCreate: ReviewCreate, user: User) {
 		};
 		await ActivityLogService.create(activityLog);
 		await PointService.awardReviewCreate(user.id, review.id);
+		await EventService.issueReviewTicket(user.id, review, new Date().toISOString());
 		return review;
 	});
 }

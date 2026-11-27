@@ -1,4 +1,5 @@
 import type { CommentEntity } from './comment.type.js';
+import type { EventBlockEntity, EventPlayEntity, EventTicketEntity } from './event.type.js';
 import type { FileId } from './file-meta.type.js';
 import type { PostEntity } from './post.type.js';
 import type { ReviewEntity } from './review.type.js';
@@ -12,7 +13,10 @@ type ActivityTarget =
 	| 'petition'
 	| 'petition-response'
 	| 'submission'
-	| 'submission-response';
+	| 'submission-response'
+	| 'event-ticket'
+	| 'event-play'
+	| 'event-block';
 type ActivityCause = 'direct' | 'post-delete-cascade';
 
 interface PostLogSnapshot extends PostEntity {
@@ -74,7 +78,10 @@ export type ActivityLogCreate =
 	| DeleteActivityLog<'submission', SubmissionLogSnapshot>
 	| CreateActivityLog<'submission-response', SubmissionResponseSnapshot>
 	| EditActivityLog<'submission-response', SubmissionResponseSnapshot>
-	| DeleteActivityLog<'submission-response', SubmissionResponseSnapshot>;
+	| DeleteActivityLog<'submission-response', SubmissionResponseSnapshot>
+	| EditActivityLog<'event-ticket', EventTicketEntity>
+	| EditActivityLog<'event-play', EventPlayEntity>
+	| CreateActivityLog<'event-block', EventBlockEntity>;
 
 export type ActivityLogEntity = ActivityLogCreate & {
 	id: number;
