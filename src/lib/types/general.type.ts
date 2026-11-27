@@ -28,6 +28,7 @@ export type Capability =
 	| 'push.send'
 	| 'banner.manage'
 	| 'meetup.use'
+	| 'event.manage'
 	| 'system.cleanup';
 
 export type AppErrorCode =

@@ -83,6 +83,7 @@ const ROLE_CAPABILITIES: Record<UserGroupType, Capability[]> = {
 		'user.manage',
 		'push.send',
 		'banner.manage',
+		'event.manage',
 		'system.cleanup'
 	],
 	[UserGroup.Auditor]: [
