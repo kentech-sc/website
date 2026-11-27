@@ -7,7 +7,7 @@
 	import Dialog from '$components/Dialog.svelte';
 	import FormField from '$components/FormField.svelte';
 	import InlineActionForm from '$components/InlineActionForm.svelte';
-	import { formatDate } from '$lib/shared/utils.js';
+	import { formatKst } from '$lib/shared/format-kst.js';
 
 	type Winner = {
 		playId: string;
@@ -56,10 +56,10 @@
 						<td>{winner.realName}</td>
 						<td>@{winner.nickname}</td>
 						<td>{winner.email}</td>
-						<td>{formatDate(winner.createdAt)}</td>
+						<td>{formatKst(winner.createdAt)}</td>
 						{#if winner.cancelledAt !== null}
 							<td colspan="2" class="cancelled-note">
-								{formatDate(winner.cancelledAt)} 취소 · {winner.cancelReason}
+								{formatKst(winner.cancelledAt)} 취소 · {winner.cancelReason}
 							</td>
 						{:else}
 							<td>
@@ -75,7 +75,7 @@
 								>
 									{#if winner.claimedAt}
 										<SquareCheck size="0.8rem" />
-										<span>{formatDate(winner.claimedAt)}</span>
+										<span>{formatKst(winner.claimedAt)}</span>
 									{:else}
 										<Square size="0.8rem" />
 										<span>미수령</span>

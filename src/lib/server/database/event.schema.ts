@@ -33,7 +33,8 @@ export const events = appSchema.table(
 	},
 	(table) => [
 		check('events_winner_count_check', sql`${table.winnerCount} >= 0`),
-		check('events_prize_limit_check', sql`${table.prizeLimit} > 0`)
+		check('events_prize_limit_check', sql`${table.prizeLimit} > 0`),
+		check('events_winner_count_limit_check', sql`${table.winnerCount} <= ${table.prizeLimit}`)
 	]
 );
 

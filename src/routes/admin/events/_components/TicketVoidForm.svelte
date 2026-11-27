@@ -3,7 +3,7 @@
 
 	import { resolve } from '$app/paths';
 	import ActionForm from '$components/ActionForm.svelte';
-	import { formatDate } from '$lib/shared/utils.js';
+	import { formatKst } from '$lib/shared/format-kst.js';
 
 	type Ticket = {
 		id: string;
@@ -24,7 +24,7 @@
 		{#each tickets as ticket (ticket.id)}
 			<li>
 				<div class="ticket-meta">
-					<span>{formatDate(ticket.createdAt)} 발급</span>
+					<span>{formatKst(ticket.createdAt)} 발급</span>
 					{#if ticket.reviewId}
 						<a href={resolve('/academic/reviews/[reviewId]', { reviewId: ticket.reviewId })}>
 							나온 평가 보기
@@ -35,7 +35,7 @@
 					{#if ticket.voidedAt}
 						<span class="hint">무효 · {ticket.voidReason}</span>
 					{:else if ticket.usedAt}
-						<span class="status-badge">{formatDate(ticket.usedAt)} 사용</span>
+						<span class="status-badge">{formatKst(ticket.usedAt)} 사용</span>
 					{/if}
 				</div>
 

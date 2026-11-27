@@ -11,9 +11,8 @@
 </script>
 
 <script lang="ts">
-	import { formatKst } from './format-kst.js';
-
 	import PanelHeader from '$components/PanelHeader.svelte';
+	import { formatKst } from '$lib/shared/format-kst.js';
 
 	type Props = {
 		plays: PlayRecord[];

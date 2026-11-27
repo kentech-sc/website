@@ -16,6 +16,7 @@ import type { ReviewId } from '$lib/types/review.type.js';
 import type { UserId } from '$lib/types/user.type.js';
 
 import {
+	activityLogs,
 	eventBlocks,
 	eventPlays,
 	events,
@@ -111,6 +112,31 @@ export async function decrementWinnerCount(eventId: EventId): Promise<boolean> {
 export async function createPlay(input: EventPlayCreate): Promise<EventPlayEntity> {
 	const [play] = await getDatabase().insert(eventPlays).values(input).returning();
 	return play;
+}
+
+/**
+ * `beforeIso` 전에 이 사용자가 이 개설 강좌의 강의평가를 쓴 적이 있는지 활동 기록으로 본다.
+ * 평가를 지웠어도 기록은 남으므로, 지웠다가 다시 쓴 평가를 가려낼 수 있다.
+ */
+export async function hasReviewCreatedBefore(
+	userId: UserId,
+	offeringId: OfferingId,
+	beforeIso: string
+): Promise<boolean> {
+	const rows = await getDatabase()
+		.select({ id: activityLogs.id })
+		.from(activityLogs)
+		.where(
+			and(
+				eq(activityLogs.actorId, userId),
+				eq(activityLogs.targetType, 'review'),
+				eq(activityLogs.action, 'create'),
+				sql`${activityLogs.afterSnapshot} ->> 'offeringId' = ${offeringId}`,
+				lt(activityLogs.createdAt, beforeIso)
+			)
+		)
+		.limit(1);
+	return rows.length > 0;
 }
 
 export async function findActiveWin(

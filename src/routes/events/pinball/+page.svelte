@@ -105,6 +105,7 @@
 				bind:formResult
 				policy="inline"
 				afterSuccess={handlePlaySuccess}
+				afterConflict={invalidateAll}
 			>
 				<button type="submit" class="ui-button is-primary" disabled={busy}>도전하기</button>
 			</ActionForm>

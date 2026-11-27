@@ -3105,6 +3105,10 @@
 				"events_prize_limit_check": {
 					"name": "events_prize_limit_check",
 					"value": "\"app\".\"events\".\"prize_limit\" > 0"
+				},
+				"events_winner_count_limit_check": {
+					"name": "events_winner_count_limit_check",
+					"value": "\"app\".\"events\".\"winner_count\" <= \"app\".\"events\".\"prize_limit\""
 				}
 			},
 			"isRLSEnabled": true

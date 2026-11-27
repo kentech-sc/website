@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { formatKst } from './format-kst.js';
-
 	import type { EventPhase } from '$lib/shared/event.js';
 	import type { Snippet } from 'svelte';
 
 	import { resolve } from '$app/paths';
+	import { formatKst } from '$lib/shared/format-kst.js';
 
 	type Props = {
 		event: { startsAt: string; endsAt: string; phase: EventPhase; remainingPrizes: number };

@@ -118,6 +118,7 @@
 - `ReviewUsecase.createReview`의 트랜잭션 안에서 `EventService.issueReviewTicket(user, review)`를 부른다.
 - 서버 시각이 기간 안이고, 이벤트가 끝나지 않았고(20명 미만), 사용자가 응모 제한 대상이 아닐 때만 발급한다. 조건이 안 맞으면 조용히 건너뛰고 평가 작성은 성공한다.
 - `(event_id, user_id, offering_id)` unique에 `ON CONFLICT DO NOTHING`. 평가를 지웠다 다시 써도 새 응모권이 나오지 않는다(사용자 결정 4).
+- 이벤트 시작(`starts_at`) 전에 같은 개설 강좌의 평가를 쓴 적이 있으면 발급하지 않는다. 시작 전에 쓴 평가를 지우고 기간 중에 다시 쓰는 것은 새로 쓴 평가가 아니다(사용자 결정 2). `activity_logs`의 평가 작성 기록(`target_type = 'review'`, `action = 'create'`, `after_snapshot ->> 'offeringId'`)으로 확인한다(`EventRepository.hasReviewCreatedBefore`).
 - 평가가 지워지면 응모권의 `review_id`는 `NULL`이 된다(`ON DELETE SET NULL`). 응모권 자체는 지우지 않는다.
 
 ### 데이터 (`event.schema.ts`, `appSchema`)

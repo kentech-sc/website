@@ -8,7 +8,8 @@ CREATE TABLE "app"."events" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "events_slug_unique" UNIQUE("slug"),
 	CONSTRAINT "events_winner_count_check" CHECK ("app"."events"."winner_count" >= 0),
-	CONSTRAINT "events_prize_limit_check" CHECK ("app"."events"."prize_limit" > 0)
+	CONSTRAINT "events_prize_limit_check" CHECK ("app"."events"."prize_limit" > 0),
+	CONSTRAINT "events_winner_count_limit_check" CHECK ("app"."events"."winner_count" <= "app"."events"."prize_limit")
 );
 --> statement-breakpoint
 ALTER TABLE "app"."events" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

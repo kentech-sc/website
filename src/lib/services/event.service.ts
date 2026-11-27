@@ -58,6 +58,10 @@ export async function issueReviewTicket(
 	const event = await EventRepository.findEventBySlug(CURRENT_EVENT_SLUG);
 	if (!event || getEventPhase(event, nowIso) !== 'open') return null;
 	if (await EventRepository.findBlock(event.id, userId)) return null;
+	// 이벤트 전에 쓴 평가를 지우고 다시 써도 새로 쓴 평가로 치지 않는다.
+	if (await EventRepository.hasReviewCreatedBefore(userId, review.offeringId, event.startsAt)) {
+		return null;
+	}
 	return await EventRepository.createTicketIfAbsent({
 		eventId: event.id,
 		userId,

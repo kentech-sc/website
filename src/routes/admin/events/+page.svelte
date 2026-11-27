@@ -7,7 +7,7 @@
 	import FormField from '$components/FormField.svelte';
 	import PageHeader from '$components/PageHeader.svelte';
 	import PanelHeader from '$components/PanelHeader.svelte';
-	import { formatDate } from '$lib/shared/utils.js';
+	import { formatKst } from '$lib/shared/format-kst.js';
 
 	let { data } = $props();
 
@@ -30,7 +30,7 @@
 		<dl class="stats">
 			<div>
 				<dt>기간</dt>
-				<dd>{formatDate(data.event.startsAt)} ~ {formatDate(data.event.endsAt)}</dd>
+				<dd>{formatKst(data.event.startsAt)} ~ {formatKst(data.event.endsAt)}</dd>
 			</div>
 			<div>
 				<dt>당첨</dt>
