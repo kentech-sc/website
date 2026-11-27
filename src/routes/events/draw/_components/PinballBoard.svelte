@@ -9,147 +9,94 @@
 		viewHeight
 	} from './board-renderer.js';
 
-	import type { Arrival, PinballSim } from '$lib/shared/pinball/engine.js';
+	import type { PinballOutcome, PinballSim } from '$lib/shared/pinball/engine.js';
 	import type { BoardColors, DrawPhase, Particle } from './board-renderer.js';
 
 	import { resolveCssColors } from '$lib/client/css-color.js';
-	import {
-		checksum,
-		createSim,
-		DT,
-		FINISH_Y,
-		runHeadless,
-		step,
-		WORLD_W
-	} from '$lib/shared/pinball/engine.js';
+	import { createSim, DT, FINISH_Y, step } from '$lib/shared/pinball/engine.js';
 
 	type Props = {
-		seed: string;
-		tickets: number[];
-		prizeCount: number;
-		mine: Set<number>;
-		speed: number;
-		follow: 'leader' | 'mine';
-		onphasechange: (phase: DrawPhase) => void;
-		onarrive: (arrivals: Arrival[]) => void;
-		onfinish: (result: { checksum: string; verified: boolean }) => void;
+		seed: string | null;
+		result?: { outcome: PinballOutcome; message: string } | null;
+		speed?: number;
+		onland: (slot: number | null) => void;
 	};
 
-	let { seed, tickets, prizeCount, mine, speed, follow, onphasechange, onarrive, onfinish }: Props =
-		$props();
-
-	const HUD_INSET = 44;
-	const BANNER_SECONDS = 2.2;
+	let { seed, result = null, speed = 1, onland }: Props = $props();
 
 	let canvas = $state<HTMLCanvasElement>();
 	let elapsed = $state(0);
-	let arrivedCount = $state(0);
 	let countdown = $state(0);
-	let banner = $state<{ rank: number; ticket: number; isMine: boolean } | null>(null);
 
 	// 아래 값은 매 프레임 바뀌는 재생 상태라 화면 반응성 없이 둔다.
-	let sim: PinballSim | null = null;
+	let sim: PinballSim = createSim('');
+	let loadedSeed: string | null = null;
 	let phase: DrawPhase = 'idle';
 	let colors: BoardColors | null = null;
 	let particles: Particle[] = [];
 	let camY = 0;
 	let acc = 0;
 	let timeScale = 1;
-	let bannerTimer = 0;
-	let reported = 0;
-	let finishReported = false;
 	let reduceMotion = false;
 
-	const pad4 = (n: number) => String(n).padStart(4, '0');
-
-	const setPhase = (next: DrawPhase) => {
-		phase = next;
-		onphasechange(next);
-	};
-
 	const reset = () => {
-		sim = createSim({ seed, tickets });
-		camY = sim.minSpawnY - 40;
+		loadedSeed = seed;
+		sim = createSim(seed ?? '');
+		camY = 0;
 		acc = 0;
 		timeScale = 1;
 		particles = [];
-		reported = 0;
-		finishReported = false;
-		bannerTimer = 0;
-		banner = null;
 		countdown = 0;
 		elapsed = 0;
-		arrivedCount = 0;
-		onarrive([]);
-		setPhase('idle');
+		phase = 'idle';
 	};
 
-	export const start = () => {
-		if (phase === 'countdown' || phase === 'running') return;
-		if (!sim || sim.t > 0) reset();
+	// 그 seed 로 처음부터 카운트다운 후 재생한다.
+	export const play = () => {
+		if (seed === null || phase === 'countdown' || phase === 'running') return;
+		reset();
 		countdown = 3;
-		setPhase('countdown');
+		phase = 'countdown';
 	};
 
-	// 시드나 응모권이 바뀌면 처음 상태로 되돌린다.
-	$effect(reset);
+	// seed 가 바뀌면 처음 상태로 되돌린다. play()가 이미 새 seed 로 시작했으면 건너뛴다.
+	$effect(() => {
+		if (seed !== loadedSeed) reset();
+	});
 
-	const updateCamera = (current: PinballSim, target: HTMLCanvasElement) => {
+	// 결과는 부모가 공이 칸에 닿은 뒤 넣어 준다. 당첨이면 꽃가루를 터뜨린다.
+	$effect(() => {
+		if (result?.outcome !== 'win' || !colors || reduceMotion) return;
+		particles.push(...createBurst(sim.ball.x, FINISH_Y, colors));
+	});
+
+	const updateCamera = (target: HTMLCanvasElement) => {
 		const vh = viewHeight(target);
-		let goal = FINISH_Y + 120 - vh;
-		if (current.active.length) {
-			const mineBalls = current.active.filter((b) => mine.has(b.ticket));
-			const pool = follow === 'mine' && mineBalls.length ? mineBalls : current.active;
-			goal = Math.max(...pool.map((b) => b.y)) - vh * 0.6;
-		}
-		goal = Math.max(current.minSpawnY - 40, Math.min(FINISH_Y + 140 - vh, goal));
+		const goal = Math.max(-20, Math.min(FINISH_Y + 140 - vh, sim.ball.y - vh * 0.45));
 		camY += (goal - camY) * 0.08;
 	};
 
-	const reportArrivals = (current: PinballSim) => {
-		if (!colors || reported === current.finished.length) return;
-		for (; reported < current.finished.length; reported++) {
-			const rank = reported + 1;
-			if (rank > prizeCount) continue;
-			const ticket = current.finished[reported].ticket;
-			banner = { rank, ticket, isMine: mine.has(ticket) };
-			bannerTimer = BANNER_SECONDS;
-			if (!reduceMotion) particles.push(...createBurst(WORLD_W / 2, FINISH_Y, colors));
-		}
-		arrivedCount = current.finished.length;
-		onarrive(current.finished.slice());
-	};
-
-	const finish = (current: PinballSim) => {
-		const live = checksum(current);
-		const again = runHeadless({ seed, tickets }).checksum;
-		setPhase('done');
-		finishReported = true;
-		onfinish({ checksum: live, verified: live === again });
-	};
-
-	const advance = (current: PinballSim, rawDt: number) => {
+	const advance = (rawDt: number) => {
 		if (countdown > 0) {
 			countdown = Math.max(0, countdown - rawDt);
-			if (countdown === 0) setPhase('running');
+			if (countdown === 0) phase = 'running';
 		}
 		particles = stepParticles(particles, rawDt);
-		if (bannerTimer > 0) {
-			bannerTimer -= rawDt;
-			if (bannerTimer <= 0) banner = null;
-		}
 		if (phase !== 'running') return;
 
-		// 상품이 남았고 결승 근처에 공이 있으면 슬로모션(화면 연출 전용)
-		const nearFinish =
-			current.finished.length < prizeCount && current.active.some((b) => b.y > FINISH_Y - 110);
+		// 결승 근처에서는 슬로모션(화면 연출 전용, 결과와 무관)
+		const nearFinish = sim.ball.y > FINISH_Y - 110;
 		timeScale += ((nearFinish ? 0.35 : 1) - timeScale) * Math.min(1, rawDt * 6);
 		acc += Math.min(0.1, rawDt) * speed * timeScale;
-		while (acc >= DT && !current.over) {
-			step(current);
+		while (acc >= DT && !sim.over) {
+			step(sim);
 			acc -= DT;
 		}
-		elapsed = current.t * DT;
+		elapsed = sim.t * DT;
+		if (sim.over) {
+			phase = 'done';
+			onland(sim.slot);
+		}
 	};
 
 	onMount(() => {
@@ -174,12 +121,10 @@
 		const frame = (now: number) => {
 			const rawDt = Math.min(1, (now - last) / 1000);
 			last = now;
-			if (sim && colors) {
-				advance(sim, rawDt);
-				reportArrivals(sim);
-				if (sim.over && !finishReported && bannerTimer <= 0) finish(sim);
-				updateCamera(sim, target);
-				drawBoard(ctx, sim, { camY, inset: HUD_INSET }, colors, mine, particles);
+			if (colors) {
+				advance(rawDt);
+				updateCamera(target);
+				drawBoard(ctx, sim, { camY }, colors, particles);
 			}
 			frameId = requestAnimationFrame(frame);
 		};
@@ -192,18 +137,11 @@
 </script>
 
 <div class="pinball-board">
-	<canvas bind:this={canvas} aria-label="응모권 공이 떨어지는 추첨 화면"></canvas>
-	<p class="board-hud">
-		<span><strong>{elapsed.toFixed(1)}</strong>초</span>
-		<span>도착 <strong>{arrivedCount} / {tickets.length}</strong></span>
-		<span class="board-prize"
-			>남은 상품 <strong>{Math.max(0, prizeCount - arrivedCount)}</strong></span
-		>
-	</p>
-	{#if banner}
-		<p class="board-banner" class:is-mine={banner.isMine} role="status">
-			{banner.rank}등 #{pad4(banner.ticket)}
-			<small>{banner.isMine ? '내 응모권' : `상품 ${prizeCount - banner.rank}개 남음`}</small>
+	<canvas bind:this={canvas} aria-label="공이 떨어져 당첨 칸이나 꽝 칸에 들어가는 화면"></canvas>
+	<p class="board-hud"><strong>{elapsed.toFixed(1)}</strong>초</p>
+	{#if result}
+		<p class="board-banner" class:is-win={result.outcome === 'win'} role="status">
+			{result.message}
 		</p>
 	{/if}
 	{#if countdown > 0}
@@ -226,12 +164,10 @@
 		height: 100%;
 	}
 	.board-hud {
-		display: flex;
 		position: absolute;
 		top: 0;
 		right: 0;
 		left: 0;
-		gap: 0.8rem;
 		border-bottom: var(--divider-border-width) solid var(--gray-border);
 		background: color-mix(in srgb, var(--white) 92%, transparent);
 		padding: 0.4rem 0.8rem;
@@ -244,34 +180,23 @@
 		color: var(--text);
 		font-weight: 600;
 	}
-	.board-prize {
-		margin-left: auto;
-	}
-	.board-prize strong {
-		color: var(--tertiary);
-	}
 	.board-banner {
 		position: absolute;
 		top: 2.4rem;
-		right: 2.4rem;
+		right: 0.6rem;
 		left: 0.6rem;
 		animation: banner-in 0.2s ease-out;
 		border-radius: 0.6rem;
-		background: var(--tertiary);
+		background: var(--gray-text);
 		padding: 0.4rem 0.8rem;
 		pointer-events: none;
 		color: var(--white);
 		font-weight: 700;
 		font-size: 0.9rem;
-		font-variant-numeric: tabular-nums;
+		text-align: center;
 	}
-	.board-banner.is-mine {
-		background: var(--secondary);
-	}
-	.board-banner small {
-		margin-left: 0.4rem;
-		font-weight: 500;
-		font-size: 0.7rem;
+	.board-banner.is-win {
+		background: var(--tertiary);
 	}
 	.board-countdown {
 		position: absolute;

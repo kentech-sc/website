@@ -1,28 +1,30 @@
-// 결정적 핀볼 물리 엔진.
-// 같은 시드 + 같은 응모권 목록이면 어느 JS 엔진에서도 같은 결과가 나오도록
+// 결정적 핀볼 물리 엔진(공 하나, 결승 칸 5개).
+// 같은 시드면 어느 JS 엔진에서도 같은 칸·같은 스텝이 나오도록
 // 사칙연산·Math.sqrt(정확히 반올림이 표준으로 보장)·정수 연산만 쓴다.
 // Math.sin/cos/random, 가변 프레임 간격은 쓰지 않는다. 계산 순서를 바꾸면 결과가 달라지므로
-// 고칠 때는 engine.test.mjs 의 체크섬을 함께 확인한다.
+// 고칠 때는 engine.test.mjs 의 고정 시드 지문, PINBALL_ENGINE_VERSION, seed-pool.ts 를 함께 바꾼다.
 
+export type PinballOutcome = 'win' | 'lose';
+
+export const PINBALL_ENGINE_VERSION = 1;
 export const DT = 1 / 120; // 고정 시간 간격(초)
 export const WORLD_W = 480;
-export const FINISH_Y = 2260;
-export const GATE_STEPS = 180; // 1.5초
-export const MAX_STEPS = 120 * 240; // 4분 넘으면 남은 공은 높이 순으로 순위
+export const FINISH_Y = 1560;
+export const SLOT_COUNT = 5;
+export const GATE_STEPS = 60; // 0.5초
+export const MAX_STEPS = 120 * 30; // 30초 넘으면 시간 초과
 
 const GRAVITY = 560;
 const MAX_SPEED = 620;
 const AIR = 0.9995;
 const FRICTION = 0.02;
-const BALL_RESTITUTION = 0.5;
 const SEG_THICK = 2.5;
+const BALL_R = 9;
 
 type Rotation = { c: number; s: number; omega: number };
 
 // 회전 패들: 한 스텝(1/120초)에 1/60 rad 회전. cos/sin 은 리터럴 상수로 고정.
 const FAST: Rotation = { c: 0.9998611143, s: 0.0166658951, omega: 2 };
-// 결승 앞 큰 막대: 한 스텝에 1/100 rad(1.2 rad/s)로 더 느리게 돈다.
-const SLOW: Rotation = { c: 0.99995000041666, s: 0.00999983333417, omega: 1.2 };
 
 export type Peg = { x: number; y: number; r: number; e: number; bumper?: boolean; hitT?: number };
 export type Segment = { ax: number; ay: number; bx: number; by: number; until?: number };
@@ -37,30 +39,16 @@ export type Paddle = {
 	big?: boolean;
 };
 export type PinballMap = { pegs: Peg[]; segs: Segment[]; paddles: Paddle[] };
-export type Ball = {
-	id: number;
-	ticket: number;
-	r: number;
-	x: number;
-	y: number;
-	vx: number;
-	vy: number;
-	done: boolean;
-	still: number;
-};
-export type Arrival = { ticket: number; step: number; timeout?: boolean };
+export type Ball = { x: number; y: number; vx: number; vy: number; r: number; still: number };
 export type PinballSim = {
 	seed: string;
 	t: number;
-	balls: Ball[];
-	active: Ball[];
-	finished: Arrival[];
+	ball: Ball;
 	map: PinballMap;
 	over: boolean;
-	minSpawnY: number;
+	slot: number | null;
+	timeout: boolean;
 };
-export type DrawInput = { seed: string; tickets: number[]; ballRadius?: number };
-export type DrawResult = { ranking: number[]; steps: number; checksum: string };
 
 function fnv1a(text: string) {
 	let h = 0x811c9dc5;
@@ -105,6 +93,7 @@ function pegField(pegs: Peg[], segs: Segment[], yFrom: number, yTo: number) {
 	}
 }
 
+// 맵은 좌우 대칭이다. 가운데 한 구멍으로 모으는 깔때기는 두지 않는다(칸이 의미가 없어진다).
 function buildMap(): PinballMap {
 	const W = WORLD_W;
 	const pegs: Peg[] = [];
@@ -112,92 +101,73 @@ function buildMap(): PinballMap {
 	const paddles: Paddle[] = [];
 
 	// 양쪽 벽
-	segs.push(seg(0, -900, 0, FINISH_Y + 200));
-	segs.push(seg(W, -900, W, FINISH_Y + 200));
+	segs.push(seg(0, -200, 0, FINISH_Y + 200));
+	segs.push(seg(W, -200, W, FINISH_Y + 200));
 
-	// 출발 게이트: 처음 GATE_STEPS 동안만 막아 두고 열어 공이 정렬된 뒤 함께 떨어지게 한다.
-	segs.push({ ...seg(0, 228, W, 228), until: GATE_STEPS });
+	// 출발 게이트: 처음 GATE_STEPS 동안만 막아 둔다.
+	segs.push({ ...seg(0, 60, W, 60), until: GATE_STEPS });
 
-	// 섞는 구간: 깔때기 없이 게이트 아래에 서로 반대로 도는 풍차 세 개
-	paddles.push(paddle(90, 340, 55, false, 1));
-	paddles.push(paddle(240, 340, 55, true, -1));
-	paddles.push(paddle(390, 340, 55, false, 1));
+	// 섞는 구간: 서로 반대로 도는 풍차 세 개
+	paddles.push(paddle(90, 170, 55, false, 1));
+	paddles.push(paddle(240, 170, 55, true, -1));
+	paddles.push(paddle(390, 170, 55, false, -1));
 
 	// 1구간 핀 밭
-	pegField(pegs, segs, 480, 1000);
+	pegField(pegs, segs, 300, 600);
 
 	// 2구간 풍차 두 개 + 범퍼
-	segs.push(seg(0, 1060, 60, 1100));
-	segs.push(seg(W, 1060, W - 60, 1100));
-	paddles.push(paddle(150, 1150, 70, false, 1));
-	paddles.push(paddle(330, 1150, 70, true, -1));
-	pegs.push({ x: 240, y: 1240, r: 22, e: 1.15, bumper: true });
+	segs.push(seg(0, 660, 60, 700));
+	segs.push(seg(W, 660, W - 60, 700));
+	paddles.push(paddle(150, 760, 70, false, 1));
+	paddles.push(paddle(330, 760, 70, false, -1));
+	pegs.push({ x: 240, y: 850, r: 22, e: 1.15, bumper: true });
 
-	// 3구간 지그재그 경사로
-	segs.push(seg(0, 1340, 300, 1420));
-	segs.push(seg(W, 1480, 180, 1560));
-	segs.push(seg(0, 1620, 300, 1700));
-	pegs.push({ x: 400, y: 1395, r: 14, e: 1.1, bumper: true });
-	pegs.push({ x: 80, y: 1535, r: 14, e: 1.1, bumper: true });
+	// 3구간 양쪽 경사로 + 범퍼
+	segs.push(seg(0, 920, 120, 980));
+	segs.push(seg(W, 920, W - 120, 980));
+	pegs.push({ x: 150, y: 1060, r: 14, e: 1.1, bumper: true });
+	pegs.push({ x: W - 150, y: 1060, r: 14, e: 1.1, bumper: true });
 
 	// 4구간 핀 밭
-	pegField(pegs, segs, 1790, 2070);
+	pegField(pegs, segs, 1140, 1460);
 
-	// 결승 깔때기 + 좌우 대칭 큰 회전 막대 두 개.
-	// 막대는 벽과 부딪히지 않고(벽을 통과해 그려짐) 공에만 작용한다.
-	// 왼쪽은 반시계, 오른쪽은 시계 방향(거울 대칭). 안쪽 끝이 가운데에서 올라가며 출구 앞 공을 위로 퍼낸다.
-	// 두 막대는 서로 부딪히지 않고 가운데에서 24px 겹친다.
-	// 출구 구멍(240, 2225)은 막대가 닿는 범위(반지름 117) 밖에 둔다. 덮으면 안쪽이 늘 위로 밀어 공이 갇힌다.
-	segs.push(seg(0, 2110, W / 2 - 24, 2225));
-	segs.push(seg(W, 2110, W / 2 + 24, 2225));
-	paddles.push({ ...paddle(135, 2140, 117, false, -1), rate: SLOW, big: true });
-	paddles.push({ ...paddle(W - 135, 2140, 117, false, 1), rate: SLOW, big: true });
+	// 결승 칸막이
+	for (let k = 1; k < SLOT_COUNT; k++) {
+		const x = (WORLD_W / SLOT_COUNT) * k;
+		segs.push(seg(x, FINISH_Y - 40, x, FINISH_Y + 80));
+	}
 
 	return { pegs, segs, paddles };
 }
 
-export function createSim({ seed, tickets: input, ballRadius = 9 }: DrawInput): PinballSim {
+export function slotAt(x: number) {
+	const clamped = x < 0 ? 0 : x >= WORLD_W ? WORLD_W - 1e-9 : x;
+	return Math.floor(clamped / (WORLD_W / SLOT_COUNT));
+}
+
+export function slotOutcome(slot: number): PinballOutcome {
+	return slot % 2 === 0 ? 'win' : 'lose';
+}
+
+export function createSim(seed: string): PinballSim {
 	const seedText = String(seed);
-	const tickets = input.slice();
-	const r = ballRadius;
 	const rand = mulberry32(fnv1a(seedText));
-	const map = buildMap();
-
-	// 응모권 섞기(Fisher-Yates). 출발 자리를 시드로 정하므로 자리에 따른 유불리가 응모권 번호와 무관하다.
-	for (let i = tickets.length - 1; i > 0; i--) {
-		const j = Math.floor(rand() * (i + 1));
-		const t = tickets[i];
-		tickets[i] = tickets[j];
-		tickets[j] = t;
-	}
-
-	const gap = 2 * r + 3;
-	const cols = Math.floor((WORLD_W - 40) / gap);
-	const balls = tickets.map((ticket, i): Ball => {
-		const col = i % cols;
-		const row = Math.floor(i / cols);
-		return {
-			id: i,
-			ticket,
-			r,
-			x: 20 + r + col * gap + (rand() - 0.5),
-			y: 210 - row * gap,
-			vx: (rand() - 0.5) * 20,
-			vy: 0,
-			done: false,
-			still: 0
-		};
-	});
-
+	const ball: Ball = {
+		x: 40 + rand() * (WORLD_W - 80),
+		y: 40,
+		vx: (rand() - 0.5) * 20,
+		vy: 0,
+		r: BALL_R,
+		still: 0
+	};
 	return {
 		seed: seedText,
 		t: 0,
-		balls,
-		active: balls.slice(),
-		finished: [],
-		map,
+		ball,
+		map: buildMap(),
 		over: false,
-		minSpawnY: balls.length ? balls[balls.length - 1].y : 0
+		slot: null,
+		timeout: false
 	};
 }
 
@@ -281,43 +251,6 @@ function collideStatic(b: Ball, map: PinballMap, t: number) {
 	}
 }
 
-function collideBalls(active: Ball[]) {
-	const order = active.slice().sort((a, b) => a.y - b.y || a.id - b.id);
-	for (let i = 0; i < order.length; i++) {
-		const b1 = order[i];
-		for (let j = i + 1; j < order.length; j++) {
-			const b2 = order[j];
-			const min = b1.r + b2.r;
-			if (b2.y - b1.y >= min) break;
-			const dx = b2.x - b1.x;
-			const dy = b2.y - b1.y;
-			const d2 = dx * dx + dy * dy;
-			if (d2 >= min * min) continue;
-			let nx = 1;
-			let ny = 0;
-			let d = 0;
-			if (d2 > 0) {
-				d = Math.sqrt(d2);
-				nx = dx / d;
-				ny = dy / d;
-			}
-			const half = (min - d) / 2;
-			b1.x -= nx * half;
-			b1.y -= ny * half;
-			b2.x += nx * half;
-			b2.y += ny * half;
-			const rv = (b2.vx - b1.vx) * nx + (b2.vy - b1.vy) * ny;
-			if (rv < 0) {
-				const jn = (-(1 + BALL_RESTITUTION) * rv) / 2;
-				b1.vx -= jn * nx;
-				b1.vy -= jn * ny;
-				b2.vx += jn * nx;
-				b2.vy += jn * ny;
-			}
-		}
-	}
-}
-
 export function step(sim: PinballSim) {
 	if (sim.over) return;
 	sim.t++;
@@ -332,69 +265,46 @@ export function step(sim: PinballSim) {
 		p.uy = ny / n;
 	}
 
-	const active = sim.active;
-	for (const b of active) {
-		b.vy += GRAVITY * DT;
-		b.vx *= AIR;
-		b.vy *= AIR;
-		const s2 = b.vx * b.vx + b.vy * b.vy;
-		if (s2 > MAX_SPEED * MAX_SPEED) {
-			const k = MAX_SPEED / Math.sqrt(s2);
-			b.vx *= k;
-			b.vy *= k;
-		}
-		b.x += b.vx * DT;
-		b.y += b.vy * DT;
+	const b = sim.ball;
+	b.vy += GRAVITY * DT;
+	b.vx *= AIR;
+	b.vy *= AIR;
+	const s2 = b.vx * b.vx + b.vy * b.vy;
+	if (s2 > MAX_SPEED * MAX_SPEED) {
+		const k = MAX_SPEED / Math.sqrt(s2);
+		b.vx *= k;
+		b.vy *= k;
+	}
+	b.x += b.vx * DT;
+	b.y += b.vy * DT;
+
+	for (let it = 0; it < 2; it++) collideStatic(b, sim.map, sim.t);
+
+	// 멈춤 방지: 2초 넘게 거의 안 움직이면 스텝 번호의 짝홀로 정한 방향으로 살짝 민다(결정적).
+	if (b.vx * b.vx + b.vy * b.vy < 400) b.still += 1;
+	else b.still = 0;
+	if (b.still > 240) {
+		b.vx += sim.t % 2 ? 120 : -120;
+		b.vy -= 80;
+		b.still = 0;
 	}
 
-	for (let it = 0; it < 2; it++) {
-		collideBalls(active);
-		for (const b of active) collideStatic(b, sim.map, sim.t);
-	}
-
-	// 멈춤 방지: 2초 넘게 거의 안 움직이면 공 번호로 정한 방향으로 살짝 민다(결정적).
-	for (const b of active) {
-		if (b.vx * b.vx + b.vy * b.vy < 400) b.still += 1;
-		else b.still = 0;
-		if (b.still > 240) {
-			b.vx += b.id % 2 ? 120 : -120;
-			b.vy -= 80;
-			b.still = 0;
-		}
-	}
-
-	const crossed = active.filter((b) => b.y > FINISH_Y);
-	if (crossed.length) {
-		crossed.sort((a, b) => b.y - a.y || a.id - b.id);
-		for (const b of crossed) {
-			b.done = true;
-			sim.finished.push({ ticket: b.ticket, step: sim.t });
-		}
-		sim.active = active.filter((b) => !b.done);
-	}
-
-	if (sim.active.length === 0) {
+	if (b.y > FINISH_Y) {
+		sim.slot = slotAt(b.x);
 		sim.over = true;
 	} else if (sim.t >= MAX_STEPS) {
-		const rest = sim.active.slice().sort((a, b) => b.y - a.y || a.id - b.id);
-		for (const b of rest) {
-			b.done = true;
-			sim.finished.push({ ticket: b.ticket, step: sim.t, timeout: true });
-		}
-		sim.active = [];
+		sim.slot = null;
+		sim.timeout = true;
 		sim.over = true;
 	}
 }
 
-// 도착 순서와 도착 스텝으로 만든 결과 지문. 화면 재생과 서버 계산이 같은지 비교할 때 쓴다.
-export function checksum(sim: PinballSim) {
-	return fnv1a(sim.finished.map((f) => f.ticket + ':' + f.step).join(','))
-		.toString(16)
-		.padStart(8, '0');
-}
-
-export function runHeadless(input: DrawInput): DrawResult {
-	const sim = createSim(input);
+export function runHeadless(seed: string): {
+	slot: number | null;
+	steps: number;
+	timeout: boolean;
+} {
+	const sim = createSim(seed);
 	while (!sim.over) step(sim);
-	return { ranking: sim.finished.map((f) => f.ticket), steps: sim.t, checksum: checksum(sim) };
+	return { slot: sim.slot, steps: sim.t, timeout: sim.timeout };
 }

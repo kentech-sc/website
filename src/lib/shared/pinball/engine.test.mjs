@@ -1,43 +1,46 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createSim, MAX_STEPS, runHeadless, step } from './engine.ts';
+import { createSim, DT, runHeadless, slotAt, slotOutcome, step, WORLD_W } from './engine.ts';
 
-const tickets = (n) => Array.from({ length: n }, (_, i) => i + 1);
-
-// 물리 규칙을 바꾸면 이 값이 바뀐다. 바꾼 뒤에는 설계 문서의 측정값과 함께 새 값으로 고친다.
-test('같은 시드와 응모권이면 도착 순서 지문이 고정값과 같다', () => {
-	assert.equal(
-		runHeadless({ seed: 'kentech-2026-fall', tickets: tickets(60) }).checksum,
-		'b60b10ee'
-	);
-	assert.equal(runHeadless({ seed: 'seed-b', tickets: tickets(60) }).checksum, 'f6bdd7c0');
+test('칸 번호를 결과로 바꾼다', () => {
+	assert.deepEqual([0, 1, 2, 3, 4].map(slotOutcome), ['win', 'lose', 'win', 'lose', 'win']);
+	assert.equal(slotAt(0), 0);
+	assert.equal(slotAt(WORLD_W / 5 - 0.01), 0);
+	assert.equal(slotAt(WORLD_W / 5), 1);
+	assert.equal(slotAt(WORLD_W), 4);
+	assert.equal(slotAt(-3), 0);
 });
 
-test('두 번 돌려도 결과가 같고 모든 응모권이 한 번씩 도착한다', () => {
-	const input = { seed: 'kentech-2026-fall', tickets: tickets(120) };
-	const first = runHeadless(input);
-	const second = runHeadless(input);
-	assert.deepEqual(second, first);
-	assert.ok(first.steps < MAX_STEPS, '시간 초과 없이 끝나야 한다');
-	assert.deepEqual(
-		first.ranking.toSorted((a, b) => a - b),
-		input.tickets
-	);
+// 물리를 바꾸면 이 값과 PINBALL_ENGINE_VERSION, seed-pool.ts 를 함께 바꾼다.
+test('고정 시드의 결과 지문', () => {
+	assert.deepEqual(runHeadless('kentech-2026-fall'), { slot: 1, steps: 1202, timeout: false });
+	assert.deepEqual(runHeadless('seed-b'), { slot: 2, steps: 1138, timeout: false });
+});
+
+test('같은 시드면 같은 칸·같은 스텝', () => {
+	assert.deepEqual(runHeadless('kentech-2026-fall'), runHeadless('kentech-2026-fall'));
 });
 
 test('한 단계씩 재생해도 한 번에 계산한 결과와 같다', () => {
-	const input = { seed: 'replay', tickets: tickets(40) };
-	const sim = createSim(input);
+	const sim = createSim('replay');
 	while (!sim.over) step(sim);
-	assert.deepEqual(
-		sim.finished.map((f) => f.ticket),
-		runHeadless(input).ranking
-	);
+	assert.deepEqual({ slot: sim.slot, steps: sim.t, timeout: sim.timeout }, runHeadless('replay'));
 });
 
-test('시드가 다르면 출발 자리가 달라진다', () => {
-	const order = (seed) => createSim({ seed, tickets: tickets(30) }).balls.map((b) => b.ticket);
-	assert.notDeepEqual(order('a'), order('b'));
-	assert.deepEqual(order('a'), order('a'));
+test('무작위 시드 200개가 모두 시간 상한 안에 결승에 닿고 중간값이 8~12초, 95%가 20초 안이다', () => {
+	const runs = Array.from({ length: 200 }, (_, i) => runHeadless(`s${i}`));
+	assert.ok(runs.every((r) => !r.timeout && r.slot !== null));
+	const secs = runs.map((r) => r.steps * DT).toSorted((a, b) => a - b);
+	assert.ok(secs[100] >= 8 && secs[100] <= 12, `median ${secs[100]}`);
+	assert.ok(secs[189] <= 20, `p95 ${secs[189]}`);
+});
+
+test('어느 칸도 자연 도착 비율이 10% 미만이 아니다', () => {
+	const counts = [0, 0, 0, 0, 0];
+	for (let i = 0; i < 500; i++) counts[runHeadless(`d${i}`).slot]++;
+	assert.ok(
+		counts.every((c) => c >= 50),
+		counts.join(',')
+	);
 });
