@@ -31,7 +31,7 @@ KENTECH 학생회 웹사이트 저장소입니다. 내부 개발자 기준으로
   - 주간 집계는 월요일 00:00 KST 기준이며, 동점은 공동 순위로 표시
   - 배포 환경에서 `npm run db:migrate`로 `0022_minigames`까지 적용
 - 행사
-  - `/events/draw`: 강의평가 응모권 핀볼 추첨 화면. 같은 시드면 같은 결과가 나오는 결정적 물리(`src/lib/shared/pinball`). 아직 시제품 입력값으로 동작하고 DB와 연결되지 않음
+  - `/events/pinball`: 강의평가 이벤트 핀볼 즉석 추첨. 강의평가 1건에 응모권 1장, 도전 결과는 서버가 정하고 그 결과의 시드로 공을 굴려 보여 줌(결정적 물리, `src/lib/shared/pinball`)
 - 프로필 및 운영 관리
   - `/profile`
 - `/life/meetups` (로그인 후 공유 링크로 돌아오도록 `redirectTo`를 붙입니다)

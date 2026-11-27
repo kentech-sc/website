@@ -38,6 +38,39 @@
 	let acc = 0;
 	let timeScale = 1;
 	let reduceMotion = false;
+	let ctx: CanvasRenderingContext2D | null = null;
+	let frameId = 0;
+	let last = 0;
+
+	const cameraGoal = (target: HTMLCanvasElement) => {
+		const vh = viewHeight(target);
+		return Math.max(-20, Math.min(FINISH_Y + 140 - vh, sim.ball.y - vh * 0.45));
+	};
+
+	// 카운트다운·재생·꽃가루·카메라 이동이 남아 있을 때만 다음 프레임을 잡는다.
+	const isAnimating = (target: HTMLCanvasElement) =>
+		phase === 'countdown' ||
+		phase === 'running' ||
+		particles.length > 0 ||
+		Math.abs(cameraGoal(target) - camY) > 0.5;
+
+	const frame = (now: number) => {
+		frameId = 0;
+		if (!canvas || !ctx || !colors) return;
+		const rawDt = Math.min(1, (now - last) / 1000);
+		last = now;
+		advance(rawDt);
+		camY += (cameraGoal(canvas) - camY) * 0.08;
+		drawBoard(ctx, sim, { camY }, colors, particles);
+		if (isAnimating(canvas)) frameId = requestAnimationFrame(frame);
+	};
+
+	// 멈춰 있으면 한 프레임 그리고, 움직일 것이 있으면 이어서 돈다.
+	const requestFrame = () => {
+		if (frameId !== 0) return;
+		last = performance.now();
+		frameId = requestAnimationFrame(frame);
+	};
 
 	const reset = () => {
 		loadedSeed = seed;
@@ -49,6 +82,7 @@
 		countdown = 0;
 		elapsed = 0;
 		phase = 'idle';
+		requestFrame();
 	};
 
 	// 그 seed 로 처음부터 카운트다운 후 재생한다.
@@ -57,6 +91,7 @@
 		reset();
 		countdown = 3;
 		phase = 'countdown';
+		requestFrame();
 	};
 
 	// seed 가 바뀌면 처음 상태로 되돌린다. play()가 이미 새 seed 로 시작했으면 건너뛴다.
@@ -68,13 +103,8 @@
 	$effect(() => {
 		if (result?.outcome !== 'win' || !colors || reduceMotion) return;
 		particles.push(...createBurst(sim.ball.x, FINISH_Y, colors));
+		requestFrame();
 	});
-
-	const updateCamera = (target: HTMLCanvasElement) => {
-		const vh = viewHeight(target);
-		const goal = Math.max(-20, Math.min(FINISH_Y + 140 - vh, sim.ball.y - vh * 0.45));
-		camY += (goal - camY) * 0.08;
-	};
 
 	const advance = (rawDt: number) => {
 		if (countdown > 0) {
@@ -102,7 +132,7 @@
 	onMount(() => {
 		if (!canvas) return;
 		const target = canvas;
-		const ctx = target.getContext('2d');
+		ctx = target.getContext('2d');
 		if (!ctx) return;
 		colors = resolveCssColors(target, BOARD_COLOR_TOKENS);
 		reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -111,26 +141,15 @@
 			const rect = target.getBoundingClientRect();
 			target.width = Math.round(rect.width * devicePixelRatio);
 			target.height = Math.round(rect.height * devicePixelRatio);
+			requestFrame();
 		};
 		const observer = new ResizeObserver(resize);
 		observer.observe(target);
 		resize();
 
-		let last = performance.now();
-		let frameId = 0;
-		const frame = (now: number) => {
-			const rawDt = Math.min(1, (now - last) / 1000);
-			last = now;
-			if (colors) {
-				advance(rawDt);
-				updateCamera(target);
-				drawBoard(ctx, sim, { camY }, colors, particles);
-			}
-			frameId = requestAnimationFrame(frame);
-		};
-		frameId = requestAnimationFrame(frame);
 		return () => {
-			cancelAnimationFrame(frameId);
+			if (frameId !== 0) cancelAnimationFrame(frameId);
+			frameId = 0;
 			observer.disconnect();
 		};
 	});
