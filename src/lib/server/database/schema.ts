@@ -30,6 +30,7 @@ import {
 	submissionSupports,
 	submissions
 } from './community.schema.js';
+import { eventBlocks, eventPlays, events, eventTickets } from './event.schema.js';
 import { gameRecords, gameSessions } from './game.schema.js';
 import { pointAccounts, pointDailyEventCounts, pointLedgerEntries } from './points.schema.js';
 import { userIdentities, userProfiles, users } from './user.schema.js';
@@ -37,6 +38,7 @@ import { userIdentities, userProfiles, users } from './user.schema.js';
 export * from './academic.schema.js';
 export * from './app.schema.js';
 export * from './community.schema.js';
+export * from './event.schema.js';
 export * from './game.schema.js';
 export * from './points.schema.js';
 export * from './schema-core.js';
@@ -77,5 +79,9 @@ export * from './user.schema.js';
 	meetupResponses,
 	activityLogs,
 	gameRecords,
-	gameSessions
+	gameSessions,
+	events,
+	eventTickets,
+	eventPlays,
+	eventBlocks
 ].forEach((table) => table.enableRLS());

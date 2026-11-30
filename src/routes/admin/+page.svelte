@@ -5,6 +5,7 @@
 	import UserBlockForms from './_components/UserBlockForms.svelte';
 	import UserRoleForm from './_components/UserRoleForm.svelte';
 
+	import { resolve } from '$app/paths';
 	import PageHeader from '$components/PageHeader.svelte';
 	import PanelHeader from '$components/PanelHeader.svelte';
 
@@ -33,6 +34,14 @@
 			<PanelHeader title="사용자 관리" />
 			<UserRoleForm users={data.userAdminOptions} />
 			<UserBlockForms users={data.userAdminOptions} />
+		</section>
+	{/if}
+
+	{#if data.permissions.canManageEvent}
+		<section class="module">
+			<PanelHeader title="이벤트 관리" />
+			<p>강의평가 이벤트의 당첨자와 응모권을 관리합니다.</p>
+			<a href={resolve('/admin/events')} class="ui-button is-secondary">이벤트 관리로 가기</a>
 		</section>
 	{/if}
 

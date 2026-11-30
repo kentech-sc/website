@@ -15,6 +15,7 @@ export function getMainNavigation(options: {
 	canManageOfferings: boolean;
 	canAccessAdmin: boolean;
 	laundryUrl: string | null;
+	showEvent: boolean;
 }): NavigationItem[] {
 	const boardLinks = [BoardId.Notice, BoardId.Free].map((boardId) => ({
 		label: BOARD_DEFINITIONS[boardId].title,
@@ -66,6 +67,8 @@ export function getMainNavigation(options: {
 				}
 			]
 		},
+		// 행사 기간에만 드롭다운 없이 바로 가는 칸을 둔다.
+		...(options.showEvent ? [{ label: '이벤트', href: resolve('/events/pinball') }] : []),
 		...(options.canAccessAdmin ? [{ label: '관리', href: resolve('/admin') }] : [])
 	];
 }

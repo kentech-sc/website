@@ -12,6 +12,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import favicon from '$assets/top_logo_white.png';
+	import { isEventMenuVisible } from '$lib/shared/event.js';
 	import { getLaundryUrl } from '$lib/shared/laundry.js';
 	import { getMainNavigation, type NavigationLink } from '$lib/shared/navigation.js';
 	import { hasCapability } from '$lib/shared/permission.js';
@@ -30,7 +31,12 @@
 	let isDrawerOpen = $state(false);
 
 	const navItems = $derived(
-		getMainNavigation({ canManageOfferings, canAccessAdmin, laundryUrl: getLaundryUrl(user) })
+		getMainNavigation({
+			canManageOfferings,
+			canAccessAdmin,
+			laundryUrl: getLaundryUrl(user),
+			showEvent: isEventMenuVisible(new Date().toISOString())
+		})
 	);
 
 	function isActive(href: string) {
