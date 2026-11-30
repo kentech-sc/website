@@ -6,8 +6,16 @@
 		title,
 		description = '',
 		open = $bindable(false),
+		placement = 'sheet',
 		children
-	}: { title: string; description?: string; open?: boolean; children: Snippet } = $props();
+	}: {
+		title: string;
+		description?: string;
+		open?: boolean;
+		/** 좁은 화면에서 `sheet`는 아래에 붙고, `center`는 가운데에 뜬다. */
+		placement?: 'sheet' | 'center';
+		children: Snippet;
+	} = $props();
 	let dialog = $state<HTMLDialogElement>();
 
 	$effect(() => {
@@ -25,7 +33,13 @@
 	};
 </script>
 
-<dialog bind:this={dialog} onclose={close} onclick={closeFromBackdrop} aria-label={title}>
+<dialog
+	bind:this={dialog}
+	class:is-centered={placement === 'center'}
+	onclose={close}
+	onclick={closeFromBackdrop}
+	aria-label={title}
+>
 	<section>
 		<header>
 			<div>
@@ -98,6 +112,9 @@
 			margin: auto auto 0.5rem;
 			width: calc(100% - 1rem);
 			max-height: calc(100dvh - 1rem);
+		}
+		dialog.is-centered {
+			margin: auto;
 		}
 		dialog > section {
 			max-height: calc(100dvh - 1rem);
