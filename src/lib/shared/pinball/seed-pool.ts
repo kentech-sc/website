@@ -1,31 +1,51 @@
 // `npm run pinball:seeds`로 만든다. 손으로 고치지 않는다.
 import type { PinballOutcome } from './engine.js';
 
-export const SEED_POOL_SIZE = 10;
-export const SEED_POOL_VERSION = 1;
+export const SEED_POOL_SIZE = 20;
+export const SEED_POOL_VERSION = 2;
 export const SEED_POOL: Record<PinballOutcome, readonly string[]> = {
 	win: [
-		'd1276721b9f9b5995e8bae2350f38b8c',
-		'54e840ce604de723f1b30464bcd04e85',
-		'3486b216379f358470b2c9adf118067a',
-		'0111a44e4dee6ba5629bcf42f5ac5e16',
-		'2f4fab724f2aad4aaeb7c722c4876114',
-		'0e7352fe919f447769e634108945c7f6',
-		'57d7f204dae0f1e38660aa8c7051867b',
-		'c5eef81a4ba88c0c9e174b5f895d038a',
-		'abb589d476ac9826b9146d5c9fec17a8',
-		'6209869981e0eeae9d5c761a644bcf3b'
+		'65ab89f33a36b3f46e3c81f35c916c14',
+		'3b1c615aa21e691b60f0b9a62cfe10a2',
+		'9bb89ab4acb1c48b6a49787081243c55',
+		'1788ae7eb23434d68f603c1569a99389',
+		'84bf2c90a9e20e86bdc1e52dd6f56c04',
+		'40f9b38a8f8887176d143747c9b8cc04',
+		'dab39d452e3414643d3a3e3f999433d6',
+		'f5e5925ffc8188ab92a9d94b7c9a5c06',
+		'447e60037bfb15479dbe1e5e989356e1',
+		'07b0ad7ddfab4d299cfb7a039a2fd3eb',
+		'5c7bf1a969b684f63b865ab955138e24',
+		'd7e955afc4741d0e4177f5cf8c6411aa',
+		'b2ae7639b6ee2125e891ed50404ca3cc',
+		'b9ce8907d49a3a297bf3ae4fb0135075',
+		'def3b77066110994f0f52e3f6726824d',
+		'c592ce0f7e1e9b1950291aab1050d885',
+		'12a1a98ac51522fb262e59833efd2ede',
+		'66610724e8a87f4a43456b33a7cd43bd',
+		'ef14073c9b9ac6bc6717df712ded3e13',
+		'dc072972ce9f1b810b8b4195586f01bb'
 	],
 	lose: [
-		'222a338e2f96b171ba1942353fe6444e',
-		'8886ec9acd4b9e4af7ebd3842945d0fb',
-		'21451399f70fa6baeaf7d512a28379cc',
-		'daa82c4e96ce5468467c1f2ecfc4e69f',
-		'27cbaa67a9bde68f875eecaad0f263e8',
-		'331d7826e4c650cdc096af33c3937273',
-		'96a2e524c64b12a14df61387133f1efd',
-		'd864041b18f818f37cc2d0c558aab25f',
-		'3afe435800abe7d6c90f72f31787c7da',
-		'c43a0783e245f36988339260f10d33fa'
+		'82ba71c782d944d5460db9e926dd90c8',
+		'2dd6d814754649b6aec0f59d716a6007',
+		'd0c308eedee485f8745ffcc2766c0335',
+		'da3128d1c78093e9aff0c98c9764cc74',
+		'4e86da38ac2e731936a8ed0b53b8d6cb',
+		'01055d2a43652f3ef49c765c9ff26127',
+		'548b6dd6af4ad18adec2bf4ef0ea9e8a',
+		'b75470df1da3da3f504557ba18bdcb0c',
+		'73a7c80ab86ed4d5f671e14151a0c05e',
+		'8d1320c72348886029e95c86d528a024',
+		'8c3b0c5b12df3627572cb9a0745b79e8',
+		'ece9a7850279d1ecc73cbaca1ebbf499',
+		'071a62ec0ed4710d319c0a1953f86cb5',
+		'c854da423f938dd07ce4acbb98c69f25',
+		'16d4e238cc3ece67d70d11c55c8a80ed',
+		'eac8889e15501bdfc7ecc7b00a7cad47',
+		'c1656ce512c688fff5222cd3f8b7c012',
+		'8f564f166f0554d216d5c99cad6a2098',
+		'bcc8c77d5b8d96df9e3cecfe70e8e530',
+		'396a200ea3286490c024b8520b8939df'
 	]
 };

@@ -6,7 +6,7 @@
 
 export type PinballOutcome = 'win' | 'lose';
 
-export const PINBALL_ENGINE_VERSION = 1;
+export const PINBALL_ENGINE_VERSION = 2;
 export const DT = 1 / 120; // 고정 시간 간격(초)
 export const WORLD_W = 480;
 export const FINISH_Y = 1560;
@@ -116,10 +116,11 @@ function buildMap(): PinballMap {
 	pegField(pegs, segs, 300, 600);
 
 	// 2구간 풍차 두 개 + 범퍼
+	// 윗부분이 가운데에서 바깥으로 돌아, 공을 가장자리로 밀어내며 시간을 끈다(2026-12-01 사용자 요청).
 	segs.push(seg(0, 660, 60, 700));
 	segs.push(seg(W, 660, W - 60, 700));
-	paddles.push(paddle(150, 760, 70, false, 1));
-	paddles.push(paddle(330, 760, 70, false, -1));
+	paddles.push(paddle(150, 760, 70, false, -1));
+	paddles.push(paddle(330, 760, 70, false, 1));
 	pegs.push({ x: 240, y: 850, r: 22, e: 1.15, bumper: true });
 
 	// 3구간 양쪽 경사로 + 범퍼
@@ -129,7 +130,14 @@ function buildMap(): PinballMap {
 	pegs.push({ x: W - 150, y: 1060, r: 14, e: 1.1, bumper: true });
 
 	// 4구간 핀 밭
-	pegField(pegs, segs, 1140, 1460);
+	pegField(pegs, segs, 1140, 1360);
+
+	// 5구간 결승 직전 풍차 두 개(2026-12-01 사용자 요청). 공을 한 번 더 붙잡아 결승 직전에 시간을 끈다.
+	// 풍차 중심이 칸 한가운데(x 150·330) 위에 있으면 그 칸(2·4번)으로 갈 공을 쳐내 도착 비율이 한쪽으로 쏠렸다.
+	// 가장자리(x 96·384)에서 윗부분이 안쪽으로 돌 때 다섯 칸이 17~28%로 가장 고르다.
+	// 막대 끝(반지름 50)이 결승 칸막이 위끝(FINISH_Y - 40)에 닿지 않게 둔다.
+	paddles.push(paddle(96, 1440, 50, false, 1));
+	paddles.push(paddle(384, 1440, 50, false, -1));
 
 	// 결승 칸막이
 	for (let k = 1; k < SLOT_COUNT; k++) {

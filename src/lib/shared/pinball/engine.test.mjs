@@ -14,8 +14,8 @@ test('칸 번호를 결과로 바꾼다', () => {
 
 // 물리를 바꾸면 이 값과 PINBALL_ENGINE_VERSION, seed-pool.ts 를 함께 바꾼다.
 test('고정 시드의 결과 지문', () => {
-	assert.deepEqual(runHeadless('kentech-2026-fall'), { slot: 1, steps: 1202, timeout: false });
-	assert.deepEqual(runHeadless('seed-b'), { slot: 2, steps: 1138, timeout: false });
+	assert.deepEqual(runHeadless('kentech-2026-fall'), { slot: 0, steps: 1263, timeout: false });
+	assert.deepEqual(runHeadless('seed-b'), { slot: 4, steps: 1634, timeout: false });
 });
 
 test('같은 시드면 같은 칸·같은 스텝', () => {
