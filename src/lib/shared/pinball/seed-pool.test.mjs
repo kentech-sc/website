@@ -15,7 +15,7 @@ test('결과별 시드가 20개씩이고 중복이 없다', () => {
 	assert.equal(new Set([...SEED_POOL.win, ...SEED_POOL.lose]).size, SEED_POOL_SIZE * 2);
 });
 
-test('모든 시드가 적힌 결과 칸에 15~20초 사이에 떨어지고 칸별 개수가 정해진 대로다', () => {
+test('모든 시드가 적힌 결과 칸에 17~20초 사이에 떨어지고 칸별 개수가 정해진 대로다', () => {
 	const bySlot = [0, 0, 0, 0, 0];
 	for (const outcome of ['win', 'lose']) {
 		for (const seed of SEED_POOL[outcome]) {
@@ -23,7 +23,7 @@ test('모든 시드가 적힌 결과 칸에 15~20초 사이에 떨어지고 칸�
 			assert.equal(r.timeout, false, seed);
 			assert.equal(slotOutcome(r.slot), outcome, seed);
 			const seconds = r.steps * DT;
-			assert.ok(seconds >= 15 && seconds <= 20, `${seed} ${seconds}s`);
+			assert.ok(seconds >= 17 && seconds <= 20, `${seed} ${seconds}s`);
 			bySlot[r.slot]++;
 		}
 	}

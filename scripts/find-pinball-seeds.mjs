@@ -14,8 +14,8 @@ import {
 
 // 칸 0·2·4 = 당첨, 1·3 = 꽝. 결과별 20개를 칸에 고르게 나눈다.
 const SLOT_TARGETS = [7, 10, 6, 10, 7];
-// 결승까지 오래 끌수록 보는 맛이 있어, 15초 이상 걸리는 시드만 쓴다.
-const MIN_SECONDS = 15;
+// 결승까지 오래 끌수록 보는 맛이 있어, 17초 이상 걸리는 시드만 쓴다.
+const MIN_SECONDS = 17;
 const MAX_SECONDS = 20;
 const MAX_TRIES = 200_000;
 const OUT_PATH = fileURLToPath(new URL('../src/lib/shared/pinball/seed-pool.ts', import.meta.url));

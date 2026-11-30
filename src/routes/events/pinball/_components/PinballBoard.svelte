@@ -13,7 +13,7 @@
 	import type { BoardColors, DrawPhase, Particle } from './board-renderer.js';
 
 	import { resolveCssColors } from '$lib/client/css-color.js';
-	import { createSim, DT, FINISH_Y, step } from '$lib/shared/pinball/engine.js';
+	import { createSim, DT, FINISH_Y, runHeadless, step } from '$lib/shared/pinball/engine.js';
 
 	type Props = {
 		seed: string | null;
@@ -37,7 +37,13 @@
 	let camY = 0;
 	let acc = 0;
 	let timeScale = 1;
+	// 공이 칸에 닿는 step. 시드로 미리 계산해 마지막 몇 초를 느리게 보여 준다.
+	let landingStep = 0;
 	let reduceMotion = false;
+
+	// 착지 전 마지막 SLOW_SECONDS(게임 시간) 동안 SLOW_SCALE 배로 보여 준다(화면 연출 전용, 결과와 무관).
+	const SLOW_SECONDS = 2;
+	const SLOW_SCALE = 0.25;
 	let ctx: CanvasRenderingContext2D | null = null;
 	let frameId = 0;
 	let last = 0;
@@ -75,6 +81,7 @@
 	const reset = () => {
 		loadedSeed = seed;
 		sim = createSim(seed ?? '');
+		landingStep = seed === null ? 0 : runHeadless(seed).steps;
 		camY = 0;
 		acc = 0;
 		timeScale = 1;
@@ -116,9 +123,8 @@
 		particles = stepParticles(particles, rawDt);
 		if (phase !== 'running') return;
 
-		// 결승 근처에서는 슬로모션(화면 연출 전용, 결과와 무관)
-		const nearFinish = sim.ball.y > FINISH_Y - 110;
-		timeScale += ((nearFinish ? 0.35 : 1) - timeScale) * Math.min(1, rawDt * 6);
+		const nearLanding = landingStep > 0 && (landingStep - sim.t) * DT <= SLOW_SECONDS;
+		timeScale += ((nearLanding ? SLOW_SCALE : 1) - timeScale) * Math.min(1, rawDt * 6);
 		acc += Math.min(0.1, rawDt) * speed * timeScale;
 		while (acc >= DT && !sim.over) {
 			step(sim);
