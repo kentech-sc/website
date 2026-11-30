@@ -112,8 +112,8 @@ export async function createReview(reviewCreate: ReviewCreate, user: User) {
 		};
 		await ActivityLogService.create(activityLog);
 		await PointService.awardReviewCreate(user.id, review.id);
-		await EventService.issueReviewTicket(user.id, review, new Date().toISOString());
-		return review;
+		const ticket = await EventService.issueReviewTicket(user.id, review, new Date().toISOString());
+		return { review, ticketIssued: ticket !== null };
 	});
 }
 

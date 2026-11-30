@@ -27,7 +27,7 @@
 </script>
 
 <section class="module play-history">
-	<PanelHeader title="내 도전 기록" description="누르면 그때 굴린 공을 다시 볼 수 있습니다." />
+	<PanelHeader title="내 기록" description="다시 보기를 누르면 그때 굴린 공을 볼 수 있습니다." />
 	{#if plays.length}
 		<ul>
 			{#each plays as play (play.id)}
@@ -51,7 +51,7 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="empty">아직 도전 기록이 없습니다.</p>
+		<p class="empty">아직 굴린 공이 없습니다.</p>
 	{/if}
 </section>
 

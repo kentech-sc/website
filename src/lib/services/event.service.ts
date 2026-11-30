@@ -83,7 +83,7 @@ export async function play(user: User, nowIso: string): Promise<EventPlayEntity>
 
 	const outcome = pickOutcome();
 	if (outcome === 'win' && !(await EventRepository.incrementWinnerCount(event.id))) {
-		throw new AppError(APP_ERROR.INVALID_STATE, '선착순이 마감되었습니다.');
+		throw new AppError(APP_ERROR.INVALID_STATE, '쿠폰이 모두 나갔습니다.');
 	}
 
 	const seed = pickSeed(outcome);

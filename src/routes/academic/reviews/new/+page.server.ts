@@ -25,7 +25,7 @@ export const actions = {
 			return fail(400, { message: '수강한 개설강좌, 제목, 점수는 필수입니다.' });
 		}
 
-		const review = await ReviewUsecase.createReview(
+		const { review, ticketIssued } = await ReviewUsecase.createReview(
 			{
 				offeringId,
 				userId: locals.user.id,
@@ -36,6 +36,7 @@ export const actions = {
 			locals.user
 		);
 
-		throw redirect(302, '/academic/reviews/' + review.id);
+		// 이벤트 응모권이 나왔으면 상세 화면에서 안내 창을 띄운다.
+		throw redirect(302, `/academic/reviews/${review.id}${ticketIssued ? '?ticket=issued' : ''}`);
 	})
 };

@@ -24,11 +24,14 @@
 {#snippet claimNotice(win: NonNullable<Props['activeWin']>)}
 	<div class="success claim-notice" role="status">
 		<p>
-			<strong>당첨되었습니다.</strong>
-			RC교육생활관 1층 스파크에서 당첨 확인·서명 후 커피 쿠폰(5,000원)을 받습니다.
+			<strong>당첨을 축하합니다!</strong>
+			12월 8일(화) 18:00~19:00에 RC교육생활관 1층 스파크(행사기획국 기말고사 응원이벤트)로 오시면, 당첨을
+			확인하고 서명한 뒤 이디야 커피 쿠폰(5,000원)을 드립니다.
 		</p>
 		<p class="claim-state">
-			{win.claimedAt ? `${formatKst(win.claimedAt)} 수령 완료` : '아직 받지 않았습니다.'}
+			{win.claimedAt
+				? `${formatKst(win.claimedAt)}에 쿠폰을 받았습니다.`
+				: '해당 시간에 수령하지 못한 당첨자에게는 정보국에서 개별 연락드립니다.'}
 		</p>
 	</div>
 {/snippet}
@@ -36,13 +39,13 @@
 <section class="module event-status">
 	{#if event.phase === 'before'}
 		<p class="info">
-			{formatKst(event.startsAt)}에 시작합니다. 강의평가를 쓰면 응모권을 받습니다.
+			{formatKst(event.startsAt)}부터 시작합니다. 그때부터 쓴 강의평가에 응모권이 나옵니다.
 		</p>
 		{@render reviewLink()}
 	{:else}
 		<dl class="event-stats">
 			<div>
-				<dt>남은 상품</dt>
+				<dt>남은 쿠폰</dt>
 				<dd>{event.remainingPrizes}개</dd>
 			</div>
 			<div>
@@ -51,22 +54,24 @@
 			</div>
 		</dl>
 		{#if event.phase === 'closed'}
-			<p class="info">이벤트가 종료되었습니다. 참여해 주셔서 감사합니다.</p>
+			<p class="info">이벤트가 끝났습니다. 참여해 주셔서 감사합니다.</p>
 		{/if}
 		{#if activeWin}
 			{@render claimNotice(activeWin)}
 		{:else if event.phase === 'closed'}
 			<!-- 종료 안내는 위에서 보여 줬다 -->
 		{:else if blocked}
-			<p class="warn">운영진 확인 결과 이번 이벤트 응모가 제한되었습니다.</p>
+			<p class="warn">응모가 제한되었습니다. 궁금한 점은 총학생회 정보국에 문의해 주세요.</p>
 		{:else if unusedTickets > 0}
 			{@render playButton()}
 		{:else}
-			<p class="info">응모권이 없습니다. 강의평가를 쓰면 응모권 1장을 받습니다.</p>
+			<p class="info">남은 응모권이 없습니다. 강의평가를 쓰면 한 장 더 받을 수 있습니다.</p>
 			{@render reviewLink()}
 		{/if}
 		{#if event.phase === 'open'}
-			<p class="event-period">{formatKst(event.endsAt)}까지 · 상품이 모두 나가면 끝납니다.</p>
+			<p class="event-period">
+				{formatKst(event.endsAt)}까지 진행되며, 쿠폰이 모두 소진되면 조기 종료됩니다.
+			</p>
 		{/if}
 	{/if}
 </section>

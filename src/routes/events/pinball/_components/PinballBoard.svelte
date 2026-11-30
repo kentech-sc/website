@@ -92,6 +92,8 @@
 		countdown = 3;
 		phase = 'countdown';
 		requestFrame();
+		// 휴대폰에서는 버튼을 누른 자리 아래로 보드가 넘칠 수 있어, 보드 전체가 보이게 옮긴다.
+		canvas?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
 	};
 
 	// seed 가 바뀌면 처음 상태로 되돌린다. play()가 이미 새 seed 로 시작했으면 건너뛴다.

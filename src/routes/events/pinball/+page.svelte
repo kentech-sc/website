@@ -51,9 +51,9 @@
 	};
 
 	const bannerMessage = (current: Run) => {
-		if (current.cancelled) return '다시 보기 · 당첨 취소됨';
-		const text = current.outcome === 'win' ? '당첨! 커피 쿠폰(5,000원)' : '아쉽지만 꽝';
-		return current.replay ? `다시 보기 · ${text}` : text;
+		if (current.cancelled) return '취소된 당첨입니다 (다시 보기)';
+		const text = current.outcome === 'win' ? '당첨입니다!' : '꽝입니다';
+		return current.replay ? `${text} (다시 보기)` : text;
 	};
 
 	// 결과는 서버가 정한다. 공이 다른 칸에 떨어지거나 시간을 넘겨도 배너는 서버 결과로 띄우고, 어긋남만 알린다.
@@ -81,16 +81,13 @@
 </script>
 
 <svelte:head>
-	<meta
-		name="description"
-		content="강의평가를 쓰고 받은 응모권으로 핀볼을 굴려 커피 쿠폰에 도전합니다."
-	/>
+	<meta name="description" content="강의평가를 쓰고 핀볼을 굴려 커피 쿠폰을 받아 가세요." />
 </svelte:head>
 
 <section class="page pinball-page">
 	<PageHeader
 		title="강의평가 이벤트"
-		description="강의평가 1건에 응모권 1장. 공이 1·3·5번 칸에 들어가면 커피 쿠폰 당첨입니다."
+		description="강의평가를 하나 쓰면 핀볼을 한 번 굴릴 수 있습니다. 공이 당첨 칸에 들어가면 커피 쿠폰을 드립니다."
 	/>
 
 	<EventStatus
@@ -107,7 +104,7 @@
 				afterSuccess={handlePlaySuccess}
 				afterConflict={invalidateAll}
 			>
-				<button type="submit" class="ui-button is-primary" disabled={busy}>도전하기</button>
+				<button type="submit" class="ui-button is-primary" disabled={busy}>공 굴리기</button>
 			</ActionForm>
 		{/snippet}
 	</EventStatus>
