@@ -183,11 +183,15 @@ export type EventBlockCreate = Pick<
 	'eventId' | 'userId' | 'blockedBy' | 'reason'
 >;
 
+export type DeletedReviewSnapshot = { title: string; comment: string };
+
 export type EventWinner = {
 	play: EventPlayEntity;
 	nickname: string;
 	realName: string;
 	email: string;
+	/** 당첨에 쓴 응모권의 평가가 지워졌으면 활동 기록에 남은 마지막 모습. 지워지지 않았으면 `null`. */
+	deletedReview: DeletedReviewSnapshot | null;
 };
 
 function activeWinOf(playId: EventPlayId) {
@@ -210,18 +214,37 @@ export async function findTicketById(ticketId: EventTicketId): Promise<EventTick
 
 /** 취소된 당첨도 포함한다. 최신순. */
 export async function findWinners(eventId: EventId): Promise<EventWinner[]> {
-	return await getDatabase()
+	const rows = await getDatabase()
 		.select({
 			play: getTableColumns(eventPlays),
 			nickname: users.nickname,
 			realName: userProfiles.realName,
-			email: userProfiles.email
+			email: userProfiles.email,
+			reviewId: eventTickets.reviewId,
+			// 평가는 하드 삭제라, 지워진 평가의 내용은 삭제 활동 기록에서 가져온다.
+			deletedSnapshot: sql<Partial<DeletedReviewSnapshot> | null>`(
+				select ${activityLogs.beforeSnapshot} from ${activityLogs}
+				where ${activityLogs.targetType} = 'review'
+					and ${activityLogs.action} = 'delete'
+					and ${activityLogs.beforeSnapshot} ->> 'userId' = ${eventPlays.userId}::text
+					and ${activityLogs.beforeSnapshot} ->> 'offeringId' = ${eventTickets.offeringId}::text
+				order by ${activityLogs.createdAt} desc
+				limit 1
+			)`
 		})
 		.from(eventPlays)
 		.innerJoin(users, eq(users.id, eventPlays.userId))
 		.innerJoin(userProfiles, eq(userProfiles.userId, eventPlays.userId))
+		.innerJoin(eventTickets, eq(eventTickets.id, eventPlays.ticketId))
 		.where(and(eq(eventPlays.eventId, eventId), eq(eventPlays.outcome, 'win')))
 		.orderBy(desc(eventPlays.createdAt), desc(eventPlays.id));
+	return rows.map(({ reviewId, deletedSnapshot, ...winner }) => ({
+		...winner,
+		deletedReview:
+			reviewId === null
+				? { title: deletedSnapshot?.title ?? '', comment: deletedSnapshot?.comment ?? '' }
+				: null
+	}));
 }
 
 /** 취소되지 않은 당첨만 바꾼다. 아니면 `null`. */
@@ -292,6 +315,30 @@ export async function voidUnusedTickets(
 		.update(eventTickets)
 		.set({ voidedAt: sql`now()`, voidedBy: adminId, voidReason: reason })
 		.where(unusedTicketOf(eventId, userId))
+		.returning();
+}
+
+/**
+ * 평가가 지워져 연결이 끊긴, 이 (사용자, 개설 강좌)의 미사용 응모권을 무효로 한다.
+ * 평가 삭제가 `review_id`를 비운 뒤(같은 트랜잭션)에 부른다.
+ */
+export async function voidUnusedTicketsOfDeletedReview(
+	eventId: EventId,
+	userId: UserId,
+	offeringId: OfferingId,
+	actorId: UserId,
+	reason: string
+): Promise<EventTicketEntity[]> {
+	return await getDatabase()
+		.update(eventTickets)
+		.set({ voidedAt: sql`now()`, voidedBy: actorId, voidReason: reason })
+		.where(
+			and(
+				unusedTicketOf(eventId, userId),
+				eq(eventTickets.offeringId, offeringId),
+				isNull(eventTickets.reviewId)
+			)
+		)
 		.returning();
 }
 

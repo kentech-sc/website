@@ -71,11 +71,12 @@ export async function getEventAdminPage(user: User, selectedUserId: string | nul
 			winnerCount: event.winnerCount
 		},
 		ticketStats,
-		winners: winners.map(({ play, nickname, realName, email }) => ({
+		winners: winners.map(({ play, nickname, realName, email, deletedReview }) => ({
 			playId: play.id,
 			nickname,
 			realName,
 			email,
+			deletedReview,
 			createdAt: play.createdAt,
 			claimedAt: play.claimedAt,
 			cancelledAt: play.cancelledAt,

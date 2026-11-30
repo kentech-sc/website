@@ -150,6 +150,22 @@ export async function deleteReview(reviewId: ReviewId, user: User) {
 			afterSnapshot: null
 		};
 		await ActivityLogService.create(activityLog);
+		// 평가를 지우면 그 평가로 받은 안 쓴 응모권도 쓸 수 없게 한다.
+		const voidedTickets = await EventService.voidTicketsOfDeletedReview(review, user.id);
+		if (voidedTickets.length > 0) {
+			await ActivityLogService.createMany(
+				voidedTickets.map((ticket): ActivityLogCreate => ({
+					actorId: user.id,
+					action: 'edit',
+					targetType: 'event-ticket',
+					targetId: ticket.id,
+					cause: 'direct',
+					// 조건부 UPDATE가 무효 필드가 비어 있던 응모권만 바꿨으므로 이전 값은 비어 있다.
+					beforeSnapshot: { ...ticket, voidedAt: null, voidedBy: null, voidReason: null },
+					afterSnapshot: ticket
+				}))
+			);
+		}
 		return review;
 	});
 }

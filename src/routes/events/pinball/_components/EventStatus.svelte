@@ -24,9 +24,9 @@
 {#snippet claimNotice(win: NonNullable<Props['activeWin']>)}
 	<div class="success claim-notice" role="status">
 		<p>
-			<strong>당첨을 축하합니다!</strong>
-			12월 8일(화) 18:00~19:00에 RC교육생활관 1층 스파크(행사기획국 기말고사 응원이벤트)로 오시면, 당첨을
-			확인하고 서명한 뒤 이디야 커피 쿠폰(5,000원)을 드립니다.
+			<strong>당첨을 축하합니다!</strong> <br />
+			12월 8일(화) 18:00~19:00에 RC교육생활관 1층 스파크로 오시면, 당첨을 확인하고 서명한 뒤 이디야 커피
+			쿠폰(5,000원)을 드립니다.
 		</p>
 		<p class="claim-state">
 			{win.claimedAt

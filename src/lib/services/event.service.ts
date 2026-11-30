@@ -70,6 +70,27 @@ export async function issueReviewTicket(
 	});
 }
 
+export const REVIEW_DELETED_VOID_REASON = '강의평가 삭제';
+
+/**
+ * 평가를 지우면 그 평가로 받은 미사용 응모권을 무효로 한다. 이미 쓴 응모권과 당첨은 운영진이 판단한다.
+ * 평가 삭제와 같은 트랜잭션 안, 삭제 뒤에 부른다. 이벤트가 없으면 빈 배열.
+ */
+export async function voidTicketsOfDeletedReview(
+	review: ReviewEntity,
+	actorId: UserId
+): Promise<EventTicketEntity[]> {
+	const event = await EventRepository.findEventBySlug(CURRENT_EVENT_SLUG);
+	if (!event) return [];
+	return await EventRepository.voidUnusedTicketsOfDeletedReview(
+		event.id,
+		review.userId,
+		review.offeringId,
+		actorId,
+		REVIEW_DELETED_VOID_REASON
+	);
+}
+
 /** 호출하는 usecase의 트랜잭션 안에서 부른다. 실패하면 응모권 사용·당첨 수 증가가 함께 되돌아간다. */
 export async function play(user: User, nowIso: string): Promise<EventPlayEntity> {
 	const event = await getCurrentEvent();

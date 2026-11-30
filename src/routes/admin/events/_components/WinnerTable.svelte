@@ -18,6 +18,8 @@
 		claimedAt: string | null;
 		cancelledAt: string | null;
 		cancelReason: string | null;
+		/** 당첨에 쓴 평가가 지워졌으면 삭제 직전 내용 */
+		deletedReview: { title: string; comment: string } | null;
 	};
 
 	let { winners }: { winners: Winner[] } = $props();
@@ -46,6 +48,7 @@
 					<th>닉네임</th>
 					<th>이메일</th>
 					<th>당첨 시각</th>
+					<th>평가</th>
 					<th>수령 완료</th>
 					<th>취소</th>
 				</tr>
@@ -57,6 +60,17 @@
 						<td>@{winner.nickname}</td>
 						<td>{winner.email}</td>
 						<td>{formatKst(winner.createdAt)}</td>
+						<td>
+							{#if winner.deletedReview}
+								<details class="deleted-review">
+									<summary class="status-badge is-deleted">평가 삭제됨</summary>
+									<p><strong>{winner.deletedReview.title || '(제목 없음)'}</strong></p>
+									<p>{winner.deletedReview.comment || '(내용 없음)'}</p>
+								</details>
+							{:else}
+								<span class="review-ok">있음</span>
+							{/if}
+						</td>
 						{#if winner.cancelledAt !== null}
 							<td colspan="2" class="cancelled-note">
 								{formatKst(winner.cancelledAt)} 취소 · {winner.cancelReason}
@@ -148,6 +162,19 @@
 	}
 	.cancelled-note {
 		white-space: normal;
+	}
+	.status-badge.is-deleted {
+		cursor: pointer;
+		background: var(--warn-bg);
+		color: var(--warn-text);
+	}
+	.deleted-review p {
+		margin-top: 0.2rem;
+		max-width: 16rem;
+		white-space: normal;
+	}
+	.review-ok {
+		color: var(--gray-text);
 	}
 	.target {
 		margin-bottom: 0.6rem;
