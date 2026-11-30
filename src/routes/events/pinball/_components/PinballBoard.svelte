@@ -43,7 +43,7 @@
 
 	// 착지 전 마지막 SLOW_SECONDS(게임 시간) 동안 SLOW_SCALE 배로 보여 준다(화면 연출 전용, 결과와 무관).
 	const SLOW_SECONDS = 2;
-	const SLOW_SCALE = 0.25;
+	const SLOW_SCALE = 0.33;
 	let ctx: CanvasRenderingContext2D | null = null;
 	let frameId = 0;
 	let last = 0;
