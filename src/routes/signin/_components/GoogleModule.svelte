@@ -2,12 +2,12 @@
 	import { signIn } from '@auth/sveltekit/client';
 
 	import { page } from '$app/state';
+	import { safeRedirectPath } from '$lib/shared/auth-redirect.js';
 
-	// 같은 사이트 경로로만 돌려보낸다. ('//다른사이트', '/\다른사이트' 같은 외부 이동은 막는다)
-	const redirectTo = $derived.by(() => {
-		const path = page.url.searchParams.get('redirectTo');
-		return path && /^\/(?![/\\])/.test(path) ? path : undefined;
-	});
+	// 같은 사이트 경로(쿼리스트링 포함)로만 돌려보낸다. 외부 이동은 막는다.
+	const redirectTo = $derived(
+		safeRedirectPath(page.url.searchParams.get('redirectTo')) ?? undefined
+	);
 </script>
 
 <button class="gsi-material-button" onclick={() => signIn('google', { redirectTo })}>
