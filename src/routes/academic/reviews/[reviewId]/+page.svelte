@@ -30,6 +30,7 @@
 	<Dialog
 		title="응모권 1장을 받았습니다"
 		description="강의평가 이벤트에서 핀볼을 한 번 굴릴 수 있습니다."
+		placement="center"
 		bind:open={ticketNoticeOpen}
 	>
 		<div class="ticket-notice-actions">

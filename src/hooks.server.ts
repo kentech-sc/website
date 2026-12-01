@@ -11,6 +11,7 @@ import { env } from '$env/dynamic/private';
 import * as DB from '$lib/server/db.js';
 import { setServerFlash } from '$lib/server/flash.js';
 import { FileStorage } from '$lib/server/storage.js';
+import { isLoginRequiredPath, safeRedirectPath, signinPathFor } from '$lib/shared/auth-redirect.js';
 import * as AuthUsecase from '$lib/usecase/auth.usecase.js';
 
 function requiredEnvironmentVariable(name: string): string {
@@ -64,7 +65,8 @@ const authorizationHandle: Handle = async ({ event, resolve }) => {
 
 	if (session?.user?.id && session?.user?.email && session?.user?.name) {
 		if (event.url.pathname.startsWith('/signin')) {
-			throw redirect(303, '/');
+			// 이미 로그인했으면 돌아갈 곳(검증을 통과한 redirectTo)으로, 없으면 메인으로 보낸다.
+			throw redirect(303, safeRedirectPath(event.url.searchParams.get('redirectTo')) ?? '/');
 		}
 
 		const profile: Profile = {
@@ -89,22 +91,9 @@ const authorizationHandle: Handle = async ({ event, resolve }) => {
 		return await resolve(event);
 	}
 
-	// 일정 조율은 단톡방에 공유된 링크로 들어오므로, 로그인 뒤 그 링크로 돌려보낸다.
-	// 추첨 화면도 공지 링크로 들어오므로 같은 방식으로 돌려보낸다.
-	if (event.url.pathname.startsWith('/life/meetups') || event.url.pathname.startsWith('/events')) {
-		throw redirect(303, `/signin?redirectTo=${encodeURIComponent(event.url.pathname)}`);
-	}
-
-	if (
-		event.url.pathname.startsWith('/channel/petitions') ||
-		event.url.pathname === '/channel/feedback/new' ||
-		event.url.pathname.startsWith('/academic') ||
-		event.url.pathname.startsWith('/admin') ||
-		event.url.pathname.startsWith('/profile') ||
-		/^\/boards\/(?:free|notice)\/(?:new|[^/]+\/edit)\/?$/.test(event.url.pathname) ||
-		/^\/bylaws\/(?:new|[^/]+\/edit)\/?$/.test(event.url.pathname)
-	) {
-		throw redirect(303, '/signin');
+	// 로그인이 필요한 경로는 모두 로그인 뒤 원래 주소(경로 + 쿼리스트링)로 돌려보낸다.
+	if (isLoginRequiredPath(event.url.pathname)) {
+		throw redirect(303, signinPathFor(event.url.pathname, event.url.search));
 	}
 
 	event.locals.user = {

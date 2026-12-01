@@ -38,7 +38,7 @@ KENTECH 학생회 웹사이트 저장소입니다. 내부 개발자 기준으로
   - 시드 목록은 `npm run pinball:seeds`로 만든다. 물리를 바꾸면 `PINBALL_ENGINE_VERSION`을 올린 뒤 다시 만든다
 - 프로필 및 운영 관리
   - `/profile`
-- `/life/meetups` (로그인 후 공유 링크로 돌아오도록 `redirectTo`를 붙입니다)
+- `/life/meetups` (로그인 필요, 로그인 후 공유 링크로 돌아옴)
   - `/admin`
 - 로그인
   - `/signin`
@@ -191,15 +191,18 @@ Google 로그인을 사용하되 `@kentech.ac.kr` Workspace 계정만 허용합�
 
 ### 로그인 필요 경로
 
-코드 기준으로 아래 경로는 비로그인 사용자가 접근하면 `/signin`으로 리다이렉트됩니다.
+아래 경로는 비로그인 사용자가 접근하면 `/signin?redirectTo=<경로+쿼리스트링>`으로 리다이렉트되고, 로그인 후 원래 주소로 돌아옵니다. 목록은 `src/lib/shared/auth-redirect.ts`의 `LOGIN_REQUIRED_PATHS` 하나로 관리합니다.
 
 - `/channel/petitions`
 - `/channel/feedback/new`
 - `/academic`
+- `/admin`
 - `/profile`
-- `/life/meetups`, `/events` (로그인 후 원래 링크로 돌아옴)
+- `/life/meetups`, `/events`
 - `/boards/free/new`, `/boards/notice/new`, `/bylaws/new`
 - `/boards/free/[postId]/edit`, `/boards/notice/[postId]/edit`, `/bylaws/[postId]/edit`
+
+`redirectTo`는 같은 사이트 경로만 받습니다(외부 주소, `/signin` 자신은 무시). 이미 로그인한 상태로 `/signin?redirectTo=...`에 오면 그 경로로 바로 보냅니다.
 
 목록/상세 조회는 일부 게스트 접근이 가능하지만, 작성·수정·운영 액션은 서버 권한 체크를 통과해야 합니다.
 
