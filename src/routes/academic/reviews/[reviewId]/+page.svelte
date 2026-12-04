@@ -29,7 +29,7 @@
 
 	<Dialog
 		title="응모권 1장을 받았습니다"
-		description="강의평가 이벤트에서 핀볼을 한 번 굴릴 수 있습니다."
+		description="이벤트 페이지에서 적립된 응모권과 도전 가능 여부를 확인할 수 있습니다."
 		placement="center"
 		bind:open={ticketNoticeOpen}
 	>
@@ -41,7 +41,7 @@
 			>
 				나중에
 			</button>
-			<a class="ui-button is-primary" href={resolve('/events/pinball')}>공 굴리러 가기</a>
+			<a class="ui-button is-primary" href={resolve('/events/pinball')}>응모권 확인</a>
 		</div>
 	</Dialog>
 </section>

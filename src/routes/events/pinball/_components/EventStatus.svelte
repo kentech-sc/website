@@ -6,7 +6,13 @@
 	import { formatKst } from '$lib/shared/format-kst.js';
 
 	type Props = {
-		event: { startsAt: string; endsAt: string; phase: EventPhase; remainingPrizes: number };
+		event: {
+			startsAt: string;
+			endsAt: string;
+			phase: EventPhase;
+			remainingPrizes: number;
+			ticketIssuanceOpen: boolean;
+		};
 		blocked: boolean;
 		unusedTickets: number;
 		activeWin: { playId: string; createdAt: string; claimedAt: string | null } | null;
@@ -54,7 +60,11 @@
 			</div>
 		</dl>
 		{#if event.phase === 'closed'}
-			<p class="info">이벤트가 끝났습니다. 참여해 주셔서 감사합니다.</p>
+			<p class="info">
+				{event.ticketIssuanceOpen
+					? '쿠폰이 모두 소진되어 도전이 종료되었습니다.'
+					: '이벤트가 끝났습니다. 참여해 주셔서 감사합니다.'}
+			</p>
 		{/if}
 		{#if activeWin}
 			{@render claimNotice(activeWin)}
@@ -68,9 +78,14 @@
 			<p class="info">남은 응모권이 없습니다. 강의평가를 쓰면 한 장 더 받을 수 있습니다.</p>
 			{@render reviewLink()}
 		{/if}
-		{#if event.phase === 'open'}
+		{#if event.ticketIssuanceOpen && !blocked && (activeWin || event.phase === 'closed')}
+			<p class="info">{formatKst(event.endsAt)}까지 새 강의평가의 응모권이 적립됩니다.</p>
+			{@render reviewLink()}
+		{/if}
+		{#if event.phase === 'open' && !activeWin && !blocked}
 			<p class="event-period">
-				{formatKst(event.endsAt)}까지 진행되며, 쿠폰이 모두 소진되면 조기 종료됩니다.
+				{formatKst(event.endsAt)}까지 응모권을 적립할 수 있으며, 쿠폰이 모두 소진되면 도전이
+				종료됩니다.
 			</p>
 		{/if}
 	{/if}

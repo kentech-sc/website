@@ -22,9 +22,17 @@ export function remainingPrizes(event: EventWindow): number {
 	return Math.max(0, event.prizeLimit - event.winnerCount);
 }
 
-export function getEventPhase(event: EventWindow, nowIso: string): EventPhase {
+export function getTicketIssuancePhase(
+	event: Pick<EventWindow, 'startsAt' | 'endsAt'>,
+	nowIso: string
+): EventPhase {
 	const now = Date.parse(nowIso);
 	if (now < Date.parse(event.startsAt)) return 'before';
-	if (now >= Date.parse(event.endsAt) || remainingPrizes(event) === 0) return 'closed';
+	if (now >= Date.parse(event.endsAt)) return 'closed';
 	return 'open';
+}
+
+export function getEventPhase(event: EventWindow, nowIso: string): EventPhase {
+	const phase = getTicketIssuancePhase(event, nowIso);
+	return phase === 'open' && remainingPrizes(event) === 0 ? 'closed' : phase;
 }
