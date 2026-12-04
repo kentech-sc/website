@@ -42,7 +42,7 @@
 				type="search"
 				id="review-query"
 				name="query"
-				placeholder="제목이나 본문 검색"
+				placeholder="강의명, 강의 코드, 교수명, 평가 제목"
 				value={data.query}
 			/>
 		</FormField>

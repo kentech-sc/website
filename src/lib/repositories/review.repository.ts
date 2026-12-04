@@ -13,7 +13,13 @@ import type {
 } from '$lib/types/review.type.js';
 import type { UserId } from '$lib/types/user.type.js';
 
-import { courseOfferingProfessors, courseOfferings, reviews } from '$lib/server/database/schema.js';
+import {
+	courseOfferingProfessors,
+	courseOfferings,
+	courses,
+	professors,
+	reviews
+} from '$lib/server/database/schema.js';
 import { getDatabase } from '$lib/server/db.js';
 
 type ReviewRow = typeof reviews.$inferSelect;
@@ -62,12 +68,32 @@ function filter({ professorId, courseId, query }: ReviewListFilters) {
 		conditions.push(exists(offeringProfessorMatch));
 	}
 	if (courseId) conditions.push(eq(courseOfferings.courseId, courseId));
-	if (query) conditions.push(searchFilter(query.replace(/[\\%_]/g, '\\$&')));
+	if (query) {
+		const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
+		const matchingProfessor = getDatabase()
+			.select({ id: professors.id })
+			.from(courseOfferingProfessors)
+			.innerJoin(professors, eq(professors.id, courseOfferingProfessors.professorId))
+			.where(
+				and(
+					eq(courseOfferingProfessors.offeringId, reviews.offeringId),
+					ilike(professors.name, pattern)
+				)
+			);
+		conditions.push(
+			or(
+				ilike(reviews.title, pattern),
+				ilike(courses.name, pattern),
+				ilike(courseOfferings.courseId, pattern),
+				ilike(courseOfferings.subtitle, pattern),
+				exists(matchingProfessor)
+			)!
+		);
+	}
 	return and(...conditions);
 }
 
-function searchFilter(query: string) {
-	const pattern = `%${query}%`;
+function reviewTextMatches(pattern: string) {
 	return or(ilike(reviews.title, pattern), ilike(reviews.comment, pattern))!;
 }
 
@@ -76,6 +102,7 @@ export async function countReviews(filters: ReviewListFilters = {}): Promise<num
 		.select({ count: sql<number>`count(*)::int` })
 		.from(reviews)
 		.leftJoin(courseOfferings, eq(reviews.offeringId, courseOfferings.id))
+		.leftJoin(courses, eq(courseOfferings.courseId, courses.id))
 		.where(filter(filters));
 	return result.count;
 }
@@ -84,7 +111,7 @@ export async function countReviewsByQuery(query: string): Promise<number> {
 	const [result] = await getDatabase()
 		.select({ count: sql<number>`count(*)::int` })
 		.from(reviews)
-		.where(searchFilter(query));
+		.where(reviewTextMatches(`%${query}%`));
 	return result.count;
 }
 
@@ -144,6 +171,7 @@ export async function findRecentReviews(
 		.select({ review: reviews })
 		.from(reviews)
 		.leftJoin(courseOfferings, eq(reviews.offeringId, courseOfferings.id))
+		.leftJoin(courses, eq(courseOfferings.courseId, courses.id))
 		.where(filter(filters))
 		.orderBy(desc(reviews.createdAt))
 		.offset(skip)
@@ -188,7 +216,7 @@ export async function searchReviewsByQuery(
 	const rows = await getDatabase()
 		.select()
 		.from(reviews)
-		.where(searchFilter(query))
+		.where(reviewTextMatches(`%${query}%`))
 		.orderBy(desc(reviews.createdAt))
 		.offset(skip)
 		.limit(limit);

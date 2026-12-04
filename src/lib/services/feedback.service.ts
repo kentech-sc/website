@@ -16,7 +16,7 @@ import { assertUuid } from '$lib/server/id.js';
 import { createPage } from '$lib/shared/paginate.js';
 import { hasCapability } from '$lib/shared/permission.js';
 import { APP_ERROR } from '$lib/shared/rule.js';
-import { SubmissionKind } from '$lib/types/submission.type.js';
+import { SubmissionKind, SubmissionStatus } from '$lib/types/submission.type.js';
 
 function isFeedback(submission: SubmissionEntity): boolean {
 	return submission.kind === SubmissionKind.Feedback;
@@ -28,8 +28,12 @@ export function getFeedbackPermissions(submission: SubmissionEntity, user: User)
 		canDelete: FeedbackRule.canDeleteFeedback(submission, user).ok,
 		canSupport: FeedbackRule.canSupportFeedback(submission, user).ok,
 		canCancelSupport: FeedbackRule.canCancelFeedbackSupport(submission, user).ok,
-		canReview: false,
-		canCancelReview: false,
+		canReview: FeedbackRule.canChangeFeedbackReview(submission, user, SubmissionStatus.Ongoing).ok,
+		canCancelReview: FeedbackRule.canChangeFeedbackReview(
+			submission,
+			user,
+			SubmissionStatus.Reviewing
+		).ok,
 		canRespond: FeedbackRule.canRespondToFeedback(submission, user).ok,
 		canEditResponse: FeedbackRule.canReviseFeedbackResponse(submission, user).ok,
 		canDeleteResponse: FeedbackRule.canDeleteFeedbackResponse(submission, user).ok
@@ -131,6 +135,28 @@ export async function cancelFeedbackSupportById(submissionId: SubmissionId, user
 	if (!updated) {
 		throw new AppError(APP_ERROR.INVALID_STATE, '상태가 변경되어 공감을 취소할 수 없습니다.');
 	}
+	return updated;
+}
+
+export async function setFeedbackReviewById(
+	submissionId: SubmissionId,
+	user: User,
+	reviewing: boolean
+) {
+	const currentStatus = reviewing ? SubmissionStatus.Ongoing : SubmissionStatus.Reviewing;
+	const nextStatus = reviewing ? SubmissionStatus.Reviewing : SubmissionStatus.Ongoing;
+	const submission = await getFeedbackById(submissionId);
+	assertRule(FeedbackRule.canChangeFeedbackReview(submission, user, currentStatus));
+	const updated = await SubmissionResponseRepository.updateSubmissionStatusById(
+		submissionId,
+		currentStatus,
+		nextStatus
+	);
+	if (!updated)
+		throw new AppError(
+			APP_ERROR.INVALID_STATE,
+			'문의·건의 상태가 변경되어 검토 상태를 바꿀 수 없습니다.'
+		);
 	return updated;
 }
 

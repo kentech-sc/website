@@ -38,7 +38,7 @@
 	const supportLabel = $derived(
 		submission.kind === SubmissionKind.Petition ? '동의해요' : '공감해요'
 	);
-	const answerStatusLabel = $derived(submission.status === 'answered' ? '답변 완료' : '답변 대기');
+	const statusLabel = $derived(getSubmissionStatusLabel(submission.kind, submission.status));
 	const editHref = $derived(
 		submission.kind === SubmissionKind.Petition
 			? resolve('/channel/petitions/[submissionId]/edit', { submissionId: submission.id })
@@ -116,7 +116,7 @@
 		{#snippet title()}
 			{#if submission.kind === SubmissionKind.Petition}
 				<span style:color={SUBMISSION_STATUS_COLORS[submission.status]}>
-					[{getSubmissionStatusLabel(submission.kind, submission.status)}]
+					[{statusLabel}]
 				</span>
 			{:else if submission.category}
 				<span class="submission-category">[{SUBMISSION_CATEGORY_LABELS[submission.category]}]</span>
@@ -136,13 +136,17 @@
 				{submission.supporterIds.length}
 			</span>
 			{#if submission.kind !== SubmissionKind.Petition}
-				<span class:answered={submission.status === 'answered'} class="answer-status">
+				<span
+					class:answered={submission.status === 'answered'}
+					class:reviewing={submission.status === 'reviewing'}
+					class="answer-status"
+				>
 					{#if submission.status === 'answered'}
 						<MessageCircleCheck size="0.8rem" />
 					{:else}
 						<MessageCircleMore size="0.8rem" />
 					{/if}
-					{answerStatusLabel}
+					{statusLabel}
 				</span>
 			{/if}
 		{/snippet}
@@ -171,5 +175,9 @@
 
 	.answer-status.answered {
 		color: var(--success-text);
+	}
+
+	.answer-status.reviewing {
+		color: var(--warn-text);
 	}
 </style>

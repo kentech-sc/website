@@ -79,7 +79,6 @@
 			{@render reviewLink()}
 		{/if}
 		{#if event.ticketIssuanceOpen && !blocked && (activeWin || event.phase === 'closed')}
-			<p class="info">{formatKst(event.endsAt)}까지 새 강의평가의 응모권이 적립됩니다.</p>
 			{@render reviewLink()}
 		{/if}
 		{#if event.phase === 'open' && !activeWin && !blocked}
