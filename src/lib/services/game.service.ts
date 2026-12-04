@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 
 import type { RecyclingChoice } from '$lib/shared/recycling.js';
-import type { GameId, GameSession, RankedColorBoard } from '$lib/types/game.type.js';
+import type { GameId, GameSession, PitchPrompt, RankedColorBoard } from '$lib/types/game.type.js';
 import type { User } from '$lib/types/user.type.js';
 
 import * as GameRepository from '$lib/repositories/game.repository.js';
@@ -16,12 +16,21 @@ import {
 	GAME_SESSION_MS,
 	getColorBoard,
 	getGameWeek,
+	getPitchAnswer,
+	getPitchNotes,
+	getPitchStage,
+	isPitchChord,
+	isSamePitchChord,
 	isSuspiciousReaction,
 	isValidReactionElapsed,
+	PITCH_DURATION_MS,
+	PITCH_MAX_ROUNDS,
 	REACTION_ROUNDS,
 	REACTION_WINDOW_MS
 } from '$lib/shared/games.js';
+import { createPitchAudio } from '$lib/shared/pitch.js';
 import {
+	getRecyclingAnswer,
 	gradeRecyclingChoice,
 	pickRecyclingItem,
 	RECYCLING_DURATION_MS,
@@ -38,6 +47,14 @@ function colorBoard(seed: number, round: number, token: string): RankedColorBoar
 		token,
 		side,
 		colors: Array.from({ length: side ** 2 }, (_, index) => (index === target ? accent : base))
+	};
+}
+
+function pitchPrompt(seed: number, round: number, token: string): PitchPrompt {
+	return {
+		token,
+		count: getPitchStage(round).count,
+		audio: createPitchAudio(getPitchNotes(seed, round))
 	};
 }
 
@@ -62,6 +79,14 @@ export async function startGame(game: GameId, user: User): Promise<GameSession> 
 			token
 		});
 		return { id, game, board: colorBoard(seed, 0, token) };
+	}
+	if (game === 'pitch') {
+		const token = randomUUID();
+		const { id } = await GameRepository.createGameSession(user.id, game, seed, {
+			pitchCleared: 0,
+			token
+		});
+		return { id, game, pitch: pitchPrompt(seed, 0, token) };
 	}
 	const { id } = await GameRepository.createGameSession(user.id, game, seed, {
 		answers: [],
@@ -209,6 +234,58 @@ export async function cancelGame(runId: string, user: User) {
 	await GameRepository.updateGameRoundState(runId, user.id, null);
 }
 
+export async function recordPitchChoice(
+	runId: string,
+	token: string,
+	choice: number[],
+	user: User
+) {
+	const receivedAt = Date.now();
+	if (!isPitchChord(choice)) throw new AppError(APP_ERROR.BAD_REQUEST, '유효하지 않은 음이름');
+	const { seed, startedAt, roundState: state } = await getActiveGame(runId, user, 'pitch');
+	if (!('pitchCleared' in state) || state.token !== token) {
+		throw new AppError(APP_ERROR.CONFLICT, '이미 처리되었거나 유효하지 않은 문제');
+	}
+
+	const elapsed = receivedAt - Date.parse(startedAt);
+	if (elapsed > PITCH_DURATION_MS + NETWORK_GRACE_MS) {
+		return { cleared: state.pitchCleared, outcome: 'timeout' as const };
+	}
+
+	const answer = getPitchAnswer(seed, state.pitchCleared);
+	if (choice.length !== answer.length) {
+		throw new AppError(APP_ERROR.BAD_REQUEST, '선택한 음의 개수가 맞지 않음');
+	}
+	const correct = isSamePitchChord(choice, answer);
+	const pitchCleared = state.pitchCleared + Number(correct);
+	if (correct && elapsed < pitchCleared * 100) {
+		await GameRepository.updateGameRoundState(runId, user.id, null, state);
+		throw new AppError(APP_ERROR.BAD_REQUEST, '입력 속도를 확인할 수 없어 이번 기록 미등록');
+	}
+
+	const outcome = !correct
+		? ('mistake' as const)
+		: pitchCleared === PITCH_MAX_ROUNDS
+			? ('complete' as const)
+			: ('playing' as const);
+	const nextToken = outcome === 'playing' ? randomUUID() : null;
+	if (
+		!(await GameRepository.updateGameRoundState(
+			runId,
+			user.id,
+			{ pitchCleared, token: nextToken },
+			state
+		))
+	) {
+		throw new AppError(APP_ERROR.CONFLICT, '이미 처리된 입력');
+	}
+	if (nextToken)
+		return { cleared: pitchCleared, outcome, pitch: pitchPrompt(seed, pitchCleared, nextToken) };
+	return outcome === 'mistake'
+		? { cleared: pitchCleared, outcome, answer }
+		: { cleared: pitchCleared, outcome };
+}
+
 export async function recordRecyclingChoice(
 	runId: string,
 	token: string,
@@ -257,6 +334,38 @@ export async function recordRecyclingChoice(
 	};
 }
 
+/**
+ * Ends a timed-out run and tells the player the answer to the question left on screen.
+ * The run stops taking answers first, so the answer can never be used to score.
+ */
+export async function revealGameAnswer(runId: string, user: User) {
+	assertRule(canRecordGame(user));
+	const session = await GameRepository.findGameSession(runId, user.id);
+	const state = session?.roundState;
+	if (
+		!session ||
+		!state ||
+		session.completedAt ||
+		Date.now() - Date.parse(session.startedAt) > GAME_SESSION_MS
+	) {
+		throw invalidRun();
+	}
+	if (!('token' in state) || !state.token) return { answer: null };
+	let answer: { notes: number[] } | { name: string; label: string } | null = null;
+	if (session.game === 'pitch' && 'pitchCleared' in state) {
+		answer = { notes: getPitchAnswer(session.seed, state.pitchCleared) };
+	} else if (session.game === 'recycling' && 'item' in state && Array.isArray(state.item)) {
+		answer = { name: state.item[0], label: getRecyclingAnswer(state.item).label };
+	}
+	if (!answer) throw new AppError(APP_ERROR.BAD_REQUEST, '정답을 확인할 수 없는 게임');
+	if (
+		!(await GameRepository.updateGameRoundState(runId, user.id, { ...state, token: null }, state))
+	) {
+		throw new AppError(APP_ERROR.CONFLICT, '게임 진행 상태가 변경됨');
+	}
+	return { answer };
+}
+
 export async function submitGame(runId: string, user: User) {
 	assertRule(canRecordGame(user));
 	return await transaction(async () => {
@@ -285,6 +394,11 @@ export async function submitGame(runId: string, user: User) {
 		if (session.game === 'recycling' && 'item' in state) {
 			if (state.score > 0 && (!state.token || elapsed >= RECYCLING_DURATION_MS)) {
 				score = state.score;
+			}
+		}
+		if (session.game === 'pitch' && 'pitchCleared' in state) {
+			if (state.pitchCleared > 0 && (!state.token || elapsed >= PITCH_DURATION_MS)) {
+				score = state.pitchCleared;
 			}
 		}
 		if (score === null)

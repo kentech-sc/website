@@ -74,7 +74,7 @@
 		{/if}
 		<div class="cart-footer-action">
 			{#if running}
-				<button class="ui-button is-compact cancel-game" onclick={onCancel}>중단</button>
+				<button class="ui-button cancel-game" onclick={onCancel}>중단</button>
 			{:else}
 				{@render startButton()}
 			{/if}
