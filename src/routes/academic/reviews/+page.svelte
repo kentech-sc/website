@@ -1,54 +1,72 @@
 <script lang="ts">
+	import Search from '@lucide/svelte/icons/search';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 
 	import ReviewFilter from './_components/ReviewFilter.svelte';
 	import ReviewHeader from './_components/ReviewHeader.svelte';
 	import ReviewList from './_components/ReviewList.svelte';
 
-	import type { Course } from '$lib/types/course.type.js';
-	import type { Professor } from '$lib/types/professor.type.js';
-
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import FormField from '$components/FormField.svelte';
 
 	let { data } = $props();
-	const reviewPage = $derived(data.reviewPage);
-	const canCreateReview = $derived<boolean>(data.canCreateReview);
-	let selectedCourse = $derived<string>(data.courseId ?? '');
-	let selectedProfessor = $derived<string>(data.professorId ?? '');
 
-	$effect(() => {
-		const params = new SvelteURLSearchParams(page.url.searchParams);
-
-		params.set('course', selectedCourse);
-		params.set('professor', selectedProfessor);
-
-		const currentPath = `${page.url.pathname}${page.url.search}`;
-		const nextPath = params.toString()
-			? resolve(`/academic/reviews?${params}`)
-			: resolve('/academic/reviews');
-
-		if (nextPath !== currentPath) {
-			goto(nextPath);
-		}
-	});
-
-	const courses = $derived<Course[]>(data.courses);
-	const professors = $derived<Professor[]>(data.professors);
-	const courseIdsByProfessor = $derived<Record<string, string[]>>(data.courseIdsByProfessor);
+	function listPath(courseId: string, professorId: string, query: string) {
+		const params = new SvelteURLSearchParams();
+		if (courseId) params.set('course', courseId);
+		if (professorId) params.set('professor', professorId);
+		if (query) params.set('query', query);
+		return params.size ? (`/academic/reviews?${params}` as const) : '/academic/reviews';
+	}
 </script>
 
 <section class="page">
-	<ReviewHeader pageType="list" {canCreateReview} />
+	<ReviewHeader pageType="list" canCreateReview={data.canCreateReview} />
 
 	<ReviewFilter
-		{courses}
-		{professors}
-		{courseIdsByProfessor}
-		bind:selectedCourse
-		bind:selectedProfessor
+		courses={data.courses}
+		professors={data.professors}
+		courseIdsByProfessor={data.courseIdsByProfessor}
+		selectedCourse={data.courseId}
+		selectedProfessor={data.professorId}
+		onFilterChange={(courseId, professorId) =>
+			goto(resolve(listPath(courseId, professorId, data.query)))}
 	/>
 
-	<ReviewList {reviewPage} />
+	<form method="GET" action={resolve('/academic/reviews')} role="search" class="review-search">
+		{#if data.courseId}<input type="hidden" name="course" value={data.courseId} />{/if}
+		{#if data.professorId}<input type="hidden" name="professor" value={data.professorId} />{/if}
+		<FormField inputId="review-query" label="강의평가 검색">
+			<input
+				type="search"
+				id="review-query"
+				name="query"
+				placeholder="제목이나 본문 검색"
+				value={data.query}
+			/>
+		</FormField>
+		<button class="ui-button is-primary" type="submit"><Search size="0.8rem" />검색</button>
+		{#if data.query}
+			<a
+				class="ui-button is-secondary"
+				href={resolve(listPath(data.courseId, data.professorId, ''))}>검색 지우기</a
+			>
+		{/if}
+	</form>
+
+	<ReviewList reviewPage={data.reviewPage} hasQuery={Boolean(data.query)} />
 </section>
+
+<style lang="scss">
+	.review-search {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: 0.6rem;
+	}
+	.review-search > :global(.form-field) {
+		flex: 1 1 12rem;
+		min-width: 0;
+	}
+</style>

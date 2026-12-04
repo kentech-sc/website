@@ -3,12 +3,11 @@ import { and, desc, eq, exists, ilike, inArray, or, sql } from 'drizzle-orm';
 import { asEntity, firstOrNull } from './repository.utils.js';
 
 import type { OfferingId } from '$lib/types/academic.type.js';
-import type { CourseId } from '$lib/types/course.type.js';
-import type { ProfessorId } from '$lib/types/professor.type.js';
 import type {
 	ReviewCreate,
 	ReviewEntity,
 	ReviewId,
+	ReviewListFilters,
 	ReviewPreview,
 	ReviewUpdate
 } from '$lib/types/review.type.js';
@@ -48,7 +47,7 @@ function toReviewValues(review: ReviewCreate | ReviewUpdate) {
 	};
 }
 
-function filter(professorId?: ProfessorId, courseId?: CourseId) {
+function filter({ professorId, courseId, query }: ReviewListFilters) {
 	const conditions = [];
 	if (professorId) {
 		const offeringProfessorMatch = getDatabase()
@@ -63,7 +62,8 @@ function filter(professorId?: ProfessorId, courseId?: CourseId) {
 		conditions.push(exists(offeringProfessorMatch));
 	}
 	if (courseId) conditions.push(eq(courseOfferings.courseId, courseId));
-	return conditions.length > 0 ? and(...conditions) : undefined;
+	if (query) conditions.push(searchFilter(query.replace(/[\\%_]/g, '\\$&')));
+	return and(...conditions);
 }
 
 function searchFilter(query: string) {
@@ -71,15 +71,12 @@ function searchFilter(query: string) {
 	return or(ilike(reviews.title, pattern), ilike(reviews.comment, pattern))!;
 }
 
-export async function countReviews(
-	professorId?: ProfessorId,
-	courseId?: CourseId
-): Promise<number> {
+export async function countReviews(filters: ReviewListFilters = {}): Promise<number> {
 	const [result] = await getDatabase()
 		.select({ count: sql<number>`count(*)::int` })
 		.from(reviews)
 		.leftJoin(courseOfferings, eq(reviews.offeringId, courseOfferings.id))
-		.where(filter(professorId, courseId));
+		.where(filter(filters));
 	return result.count;
 }
 
@@ -141,14 +138,13 @@ export async function findOfferingIdsWithReviews(
 export async function findRecentReviews(
 	limit = 10,
 	skip = 0,
-	professorId?: ProfessorId,
-	courseId?: CourseId
+	filters: ReviewListFilters = {}
 ): Promise<ReviewEntity[]> {
 	const rows = await getDatabase()
 		.select({ review: reviews })
 		.from(reviews)
 		.leftJoin(courseOfferings, eq(reviews.offeringId, courseOfferings.id))
-		.where(filter(professorId, courseId))
+		.where(filter(filters))
 		.orderBy(desc(reviews.createdAt))
 		.offset(skip)
 		.limit(limit);

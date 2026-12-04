@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Course } from '$lib/types/course.type.js';
+	import type { Professor } from '$lib/types/professor.type.js';
 
 	import FormField from '$components/FormField.svelte';
 
@@ -7,8 +8,16 @@
 		courses,
 		professors,
 		courseIdsByProfessor,
-		selectedCourse = $bindable<string>(),
-		selectedProfessor = $bindable<string>()
+		selectedCourse,
+		selectedProfessor,
+		onFilterChange
+	}: {
+		courses: Course[];
+		professors: Professor[];
+		courseIdsByProfessor: Record<string, string[]>;
+		selectedCourse: string;
+		selectedProfessor: string;
+		onFilterChange: (courseId: string, professorId: string) => void;
 	} = $props();
 
 	// 교수를 고르면 그 교수가 담당한 적 있는 강의만 남긴다.
@@ -18,16 +27,22 @@
 		return courses.filter((course: Course) => courseIds.has(course.id));
 	});
 
-	// 교수를 바꿔 기존 선택 강의가 목록에서 사라지면 강의 선택을 비운다.
-	$effect(() => {
-		if (selectedCourse && !availableCourses.some((course: Course) => course.id === selectedCourse))
-			selectedCourse = '';
-	});
+	function changeProfessor(professorId: string) {
+		const courseId =
+			!professorId || courseIdsByProfessor[professorId]?.includes(selectedCourse)
+				? selectedCourse
+				: '';
+		onFilterChange(courseId, professorId);
+	}
 </script>
 
 <div class="filter">
 	<FormField inputId="professor" label="교수">
-		<select id="professor" bind:value={selectedProfessor}>
+		<select
+			id="professor"
+			value={selectedProfessor}
+			onchange={(event) => changeProfessor(event.currentTarget.value)}
+		>
 			<option value="">전체</option>
 			{#each professors as professor (professor.id)}
 				<option value={professor.id}>{professor.name} 교수님</option>
@@ -36,7 +51,11 @@
 	</FormField>
 
 	<FormField inputId="course" label="강의">
-		<select id="course" bind:value={selectedCourse}>
+		<select
+			id="course"
+			value={selectedCourse}
+			onchange={(event) => onFilterChange(event.currentTarget.value, selectedProfessor)}
+		>
 			<option value="">전체</option>
 			{#each availableCourses as course (course.id)}
 				<option value={course.id}>[{course.id}] {course.name}</option>
