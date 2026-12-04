@@ -173,6 +173,8 @@
 		if (!practice) {
 			try {
 				const { token } = await post({ action: 'reaction-signal', runId: id });
+				if (!isCurrentRun(id, 'waiting')) return;
+				await post({ action: 'reaction-prepare', runId: id, token });
 				if (isCurrentRun(id, 'waiting')) showReactionSignal(token);
 			} catch (error) {
 				if (isCurrentRun(id, 'waiting')) {
@@ -255,13 +257,13 @@
 		}
 	};
 
-	const register = async (courseIndex: number) => {
+	const register = async (courseIndex: number, pressedAt: number) => {
 		if (phase === 'waiting' || (phase === 'ready' && answers.length !== courseIndex)) {
 			stop('부정 출발', '버튼이 열리기 전에 클릭 · 이번 기록 미등록');
 			return;
 		}
 		if (phase !== 'ready' || !session) return;
-		let elapsed = Math.round(performance.now() - readyAt);
+		let elapsed = Math.round(pressedAt - readyAt);
 		clearTimers();
 		if (elapsed > REACTION_WINDOW_MS) {
 			stop('입력 시간 초과', '수강신청 버튼 활성화 후 2초 이내 선택');
@@ -271,7 +273,7 @@
 			const runId = session.id;
 			phase = 'processing';
 			try {
-				const result = await post({ action: 'reaction-click', runId, token: signalToken });
+				const result = await post({ action: 'reaction-click', runId, token: signalToken, elapsed });
 				if (!isCurrentRun(runId, 'processing')) return;
 				elapsed = result.elapsed;
 			} catch (error) {

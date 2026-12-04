@@ -15,7 +15,7 @@
 		round: number;
 		startButton: Snippet;
 		onCancel: () => void;
-		onRegister: (index: number) => void;
+		onRegister: (index: number, pressedAt: number) => void;
 		options: Snippet;
 	} = $props();
 
@@ -57,8 +57,9 @@
 										complete
 									)
 										return;
+									const pressedAt = performance.now();
 									event.preventDefault();
-									onRegister(index);
+									onRegister(index, pressedAt);
 								}}>{label}</button
 							>
 						</td>

@@ -2,6 +2,8 @@ import type { GameId } from '../types/game.type.js';
 
 export const REACTION_ROUNDS = 5;
 export const REACTION_WINDOW_MS = 2000;
+export const REACTION_NETWORK_CAP_MS = 500;
+export const REACTION_NETWORK_TOLERANCE_MS = 150;
 export const COLOR_DURATION_MS = 30_000;
 export const COLOR_MAX_ROUNDS = 200;
 export const GAME_SESSION_MS = 5 * 60_000;
@@ -66,14 +68,15 @@ function randomAt(seed: number, round: number, salt: number): number {
 export function getColorBoard(seed: number, round: number) {
 	const side = Math.min(6, 2 + Math.floor(round / 3));
 	const hue = Math.floor(randomAt(seed, round, 1) * 360);
-	const saturation = 45 + Math.floor(randomAt(seed, round, 2) * 25);
-	const lightness = 35 + Math.floor(randomAt(seed, round, 3) * 20);
-	const difference = Math.max(3, 18 - round * 0.8);
+	// Fixed lightness and chroma keep the OKLab distance consistent across hues.
+	// These values also keep every generated color within the sRGB gamut.
+	const lightness = 60;
+	const difference = Math.max(2.5, 15 - round * 0.65);
 	return {
 		side,
 		target: Math.floor(randomAt(seed, round, 4) * side * side),
-		base: `hsl(${hue} ${saturation}% ${lightness}%)`,
-		accent: `hsl(${hue} ${saturation}% ${lightness + difference}%)`
+		base: `oklch(${lightness}% 0.08 ${hue})`,
+		accent: `oklch(${(lightness + difference).toFixed(2)}% 0.08 ${hue})`
 	};
 }
 
@@ -95,4 +98,22 @@ export function calculateReactionScore(times: number[]): number | null {
 
 export function isSuspiciousReaction(times: number[]): boolean {
 	return times.filter((time) => time < 50).length >= REACTION_ROUNDS - 1;
+}
+
+/** The server limits how much of its elapsed time can be attributed to network delay. */
+export function isValidReactionElapsed(
+	measured: number,
+	serverElapsed: number,
+	roundTrip: number
+): boolean {
+	return (
+		Number.isInteger(measured) &&
+		measured >= 0 &&
+		measured <= REACTION_WINDOW_MS &&
+		measured <= serverElapsed + 2 &&
+		Number.isFinite(roundTrip) &&
+		roundTrip >= 0 &&
+		serverElapsed - measured <=
+			Math.min(roundTrip, REACTION_NETWORK_CAP_MS) + REACTION_NETWORK_TOLERANCE_MS
+	);
 }

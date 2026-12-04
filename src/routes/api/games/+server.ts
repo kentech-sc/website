@@ -46,8 +46,20 @@ export const POST = async ({ request, locals, url }) => {
 					headers: { 'Cache-Control': 'no-store' }
 				});
 			}
-			if (body.action === 'reaction-click' && 'token' in body && isGameRunId(body.token)) {
-				return json(await GameUsecase.recordReactionClick(body.runId, body.token, locals.user));
+			if (body.action === 'reaction-prepare' && 'token' in body && isGameRunId(body.token)) {
+				await GameUsecase.prepareReactionSignal(body.runId, body.token, locals.user);
+				return json({ ready: true }, { headers: { 'Cache-Control': 'no-store' } });
+			}
+			if (
+				body.action === 'reaction-click' &&
+				'token' in body &&
+				isGameRunId(body.token) &&
+				'elapsed' in body &&
+				typeof body.elapsed === 'number'
+			) {
+				return json(
+					await GameUsecase.recordReactionClick(body.runId, body.token, body.elapsed, locals.user)
+				);
 			}
 			if (
 				body.action === 'color-choice' &&

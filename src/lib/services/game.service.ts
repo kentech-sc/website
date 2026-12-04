@@ -17,6 +17,7 @@ import {
 	getColorBoard,
 	getGameWeek,
 	isSuspiciousReaction,
+	isValidReactionElapsed,
 	REACTION_ROUNDS,
 	REACTION_WINDOW_MS
 } from '$lib/shared/games.js';
@@ -106,18 +107,57 @@ export async function openReactionSignal(runId: string, user: User) {
 	return { token: signal.token };
 }
 
-export async function recordReactionClick(runId: string, token: string, user: User) {
+export async function prepareReactionSignal(runId: string, token: string, user: User) {
 	const receivedAt = Date.now();
 	const state = await getActiveReaction(runId, user);
-	if (!state.signal || state.signal.token !== token || receivedAt < state.signal.readyAt) {
+	const signal = state.signal;
+	if (
+		!signal ||
+		signal.token !== token ||
+		signal.networkAllowance !== undefined ||
+		receivedAt < signal.readyAt
+	) {
+		throw new AppError(APP_ERROR.INVALID_STATE, '유효하지 않은 수강신청 신호');
+	}
+	const roundTrip = receivedAt - signal.readyAt;
+	if (roundTrip > NETWORK_GRACE_MS) {
+		throw new AppError(APP_ERROR.BAD_REQUEST, '연결이 불안정하여 기록할 수 없습니다');
+	}
+	const bestRoundTrip = Math.min(state.bestRoundTrip ?? roundTrip, roundTrip);
+	const next = {
+		...state,
+		bestRoundTrip,
+		signal: { ...signal, readyAt: Date.now(), networkAllowance: bestRoundTrip }
+	};
+	if (!(await GameRepository.updateGameRoundState(runId, user.id, next, state))) {
+		throw new AppError(APP_ERROR.CONFLICT, '진행 중인 게임이 변경됨 · 다시 시작 필요');
+	}
+}
+
+export async function recordReactionClick(
+	runId: string,
+	token: string,
+	measured: number,
+	user: User
+) {
+	const receivedAt = Date.now();
+	const state = await getActiveReaction(runId, user);
+	if (
+		!state.signal ||
+		state.signal.token !== token ||
+		state.signal.networkAllowance === undefined ||
+		receivedAt < state.signal.readyAt
+	) {
 		throw new AppError(APP_ERROR.INVALID_STATE, '유효하지 않은 수강신청 신호');
 	}
 	const elapsed = receivedAt - state.signal.readyAt;
 	if (elapsed > REACTION_WINDOW_MS + NETWORK_GRACE_MS) {
 		throw new AppError(APP_ERROR.BAD_REQUEST, '입력 시간 초과');
 	}
-	const measured = Math.min(elapsed, REACTION_WINDOW_MS);
-	const next = { answers: [...state.answers, measured], signal: null };
+	if (!isValidReactionElapsed(measured, elapsed, state.signal.networkAllowance)) {
+		throw new AppError(APP_ERROR.BAD_REQUEST, '반응 시간 또는 연결 상태를 확인할 수 없습니다');
+	}
+	const next = { ...state, answers: [...state.answers, measured], signal: null };
 	if (!(await GameRepository.updateGameRoundState(runId, user.id, next, state))) {
 		throw new AppError(APP_ERROR.CONFLICT, '이미 처리된 입력');
 	}

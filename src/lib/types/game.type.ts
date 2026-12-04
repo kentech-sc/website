@@ -25,7 +25,8 @@ export interface RankedColorBoard {
 
 export interface ReactionRunState {
 	answers: number[];
-	signal: { token: string; readyAt: number } | null;
+	signal: { token: string; readyAt: number; networkAllowance?: number } | null;
+	bestRoundTrip?: number;
 }
 
 export interface ColorRunState {

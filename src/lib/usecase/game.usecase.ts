@@ -29,6 +29,7 @@ export async function startGame(game: GameId, user: User) {
 export {
 	cancelGame,
 	openReactionSignal,
+	prepareReactionSignal,
 	recordColorChoice,
 	recordReactionClick,
 	recordRecyclingChoice,

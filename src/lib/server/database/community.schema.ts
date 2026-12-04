@@ -109,23 +109,6 @@ export const submissions = communitySchema.table(
 	]
 );
 
-// Legacy reports are retained after switching intake to Google Forms.
-// Keep this schema to avoid generating a destructive table-drop migration.
-export const anonymousReports = communitySchema.table(
-	'audit_reports',
-	{
-		id: uuid().defaultRandom().primaryKey(),
-		title: text().notNull(),
-		content: text().notNull(),
-		status: text().notNull().default('received'),
-		...timestamps
-	},
-	(table) => [
-		index('audit_reports_status_created_idx').on(table.status, table.createdAt),
-		check('audit_reports_status_check', sql`${table.status} in ('received', 'reviewing', 'closed')`)
-	]
-);
-
 export const submissionSupports = communitySchema.table(
 	'submission_supports',
 	{
