@@ -461,9 +461,6 @@
 				<span style:width={`${(timerRemaining / PITCH_DURATION_MS) * 100}%`}></span>
 			</div>
 		</div>
-		{#if phase === 'idle'}
-			<p class="game-instruction">시작 전에 건반을 눌러 각 음을 들어보세요.</p>
-		{/if}
 		<div bind:this={piano} class="pitch-piano" role="group" aria-label="피아노 건반">
 			{#each PITCH_NAMES as name, index (name)}
 				<button
