@@ -307,7 +307,12 @@
 	};
 
 	const choose = async (index: number, event: MouseEvent) => {
-		if (!event.isTrusted || phase !== 'playing' || colorPending || !session) return;
+		if (!event.isTrusted) return;
+		if (phase === 'idle') {
+			if (index === previewBoard.target) await start();
+			return;
+		}
+		if (phase !== 'playing' || colorPending || !session) return;
 		if (performance.now() - startedAt >= COLOR_DURATION_MS) {
 			finish('timeout');
 			return;
@@ -419,7 +424,7 @@
 				</h3>
 			{:else}
 				<h3>
-					{score! < 10 ? '방금 건 조명 탓' : score! < 17 ? '분명 저 칸만 달랐는데' : '완벽한 색감!'}
+					{score! < 13 ? '방금 건 조명 탓' : score! < 21 ? '분명 저 칸만 달랐는데' : '완벽한 색감!'}
 				</h3>
 			{/if}
 			{#if game === 'reaction'}
@@ -493,7 +498,7 @@
 		</div>
 		<div
 			class="color-board"
-			aria-hidden={!colorPlaying}
+			aria-hidden={phase === 'loading'}
 			style:grid-template-columns={`repeat(${colorSide}, 1fr)`}
 			style:--tile-base={board.base}
 			style:--tile-accent={board.accent}
@@ -503,9 +508,11 @@
 					class="color-tile"
 					class:is-different={(!colorPlaying || practice) && index === board.target}
 					style:--tile-base={colorPlaying ? rankedBoard?.colors[index] : undefined}
-					disabled={!colorPlaying}
-					aria-disabled={colorPending}
-					aria-label={`${Math.floor(index / colorSide) + 1}행 ${(index % colorSide) + 1}열 타일`}
+					disabled={!colorPlaying && (phase !== 'idle' || index !== previewBoard.target)}
+					aria-disabled={colorPending || undefined}
+					aria-label={phase === 'idle' && index === previewBoard.target
+						? '예시 정답 타일로 게임 시작'
+						: `${Math.floor(index / colorSide) + 1}행 ${(index % colorSide) + 1}열 타일`}
 					onclick={(event) => choose(index, event)}
 				></button>
 			{/each}
@@ -523,7 +530,11 @@
 		{/if}
 	{/if}
 	{#if phase === 'idle' || phase === 'loading'}
-		<p class="game-instruction">{GAME_INFO[game].instruction}</p>
+		<p class="game-instruction">
+			{game === 'color' && phase === 'idle'
+				? '예시에서 색이 다른 타일을 누르면 게임이 시작됩니다.'
+				: GAME_INFO[game].instruction}
+		</p>
 	{/if}
 </section>
 

@@ -37,8 +37,21 @@
 	let wantsPractice = $state(false);
 	const practice = $derived(!canRank || wantsPractice);
 	const keyCenters = [0.5, 1, 1.5, 2, 2.5, 3.5, 4, 4.5, 5, 5.5, 6, 6.5];
+	const previewStartNote = 60; // C4, middle C.
+	const resultMessages = [
+		'방금 건 볼륨 탓',
+		'검은 건반에서 잠깐 멈칫',
+		'두 음은 통과',
+		'세 음도 통과',
+		'네 음까지 통과',
+		'완벽한 음감!'
+	];
 	type FinishReason = 'mistake' | 'timeout' | 'complete';
 	let score = $state(0);
+	const resultMessage = $derived.by(() => {
+		const { count, naturalOnly } = getPitchStage(Math.max(0, score - 1));
+		return resultMessages[naturalOnly ? 0 : count];
+	});
 	let endReason = $state<FinishReason>('timeout');
 	let remaining = $state(PITCH_DURATION_MS);
 	const playing = $derived(phase === 'playing');
@@ -75,6 +88,8 @@
 	let audioContext: AudioContext | undefined;
 	let sound: AudioBuffer | undefined;
 	let audio: AudioBufferSourceNode | undefined;
+	let previewRequest = 0;
+	let previewError = $state('');
 	let startedAt = 0;
 	let frame = 0;
 	let destroyed = false;
@@ -84,16 +99,16 @@
 		audio = undefined;
 	}
 
-	async function decodePrompt(context: AudioContext, next: PitchPrompt) {
-		const bytes = Uint8Array.from(atob(next.audio), (character) => character.charCodeAt(0));
+	async function decodeSound(context: AudioContext, encoded: string) {
+		const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
 		return await context.decodeAudioData(bytes.buffer);
 	}
 
-	function playSound() {
-		if (!audioContext || !sound) return;
+	function playSound(buffer = sound) {
+		if (!audioContext || !buffer) return;
 		stopAudio();
 		const source = audioContext.createBufferSource();
-		source.buffer = sound;
+		source.buffer = buffer;
 		source.connect(audioContext.destination);
 		source.onended = () => {
 			source.disconnect();
@@ -101,6 +116,21 @@
 		};
 		source.start();
 		audio = source;
+	}
+
+	async function previewKey(index: number) {
+		const request = ++previewRequest;
+		const isCurrent = () => !destroyed && phase === 'idle' && request === previewRequest;
+		previewError = '';
+		try {
+			const context = (audioContext ??= new AudioContext());
+			if (context.state !== 'running') await context.resume();
+			if (!isCurrent()) return;
+			const buffer = await decodeSound(context, createPitchAudio([previewStartNote + index]));
+			if (isCurrent()) playSound(buffer);
+		} catch {
+			if (isCurrent()) previewError = '건반 소리를 재생하지 못했습니다.';
+		}
 	}
 
 	const timeLeft = () => Math.max(0, PITCH_DURATION_MS - (performance.now() - startedAt));
@@ -178,6 +208,9 @@
 		if (phase === 'loading' || phase === 'playing' || revealing || saveFeedback?.tone === 'info')
 			return;
 		phase = 'loading';
+		previewRequest++;
+		previewError = '';
+		stopAudio();
 		runId = null;
 		score = 0;
 		remaining = PITCH_DURATION_MS;
@@ -206,7 +239,7 @@
 				if (!session.pitch) throw new Error('문제를 불러오지 못했습니다.');
 				setPrompt(session.pitch);
 			}
-			sound = await decodePrompt(context, prompt);
+			sound = await decodeSound(context, prompt.audio);
 			if (destroyed) return;
 			playSound();
 			startedAt = performance.now();
@@ -315,7 +348,7 @@
 				finish('timeout');
 				return;
 			}
-			const nextSound = await decodePrompt(context, prompt);
+			const nextSound = await decodeSound(context, prompt.audio);
 			if (destroyed || phase !== 'playing' || runId !== currentRun) return;
 			if (timeLeft() <= 0) finish('timeout');
 			else {
@@ -356,6 +389,7 @@
 			{#if phase === 'stopped'}
 				<GameFeedback tone="warn" title={message} />
 			{:else}
+				<p><strong>{resultMessage}</strong></p>
 				<p class="game-instruction">
 					{endReason === 'mistake'
 						? '오답 선택으로 종료'
@@ -427,24 +461,32 @@
 				<span style:width={`${(timerRemaining / PITCH_DURATION_MS) * 100}%`}></span>
 			</div>
 		</div>
+		{#if phase === 'idle'}
+			<p class="game-instruction">시작 전에 건반을 눌러 각 음을 들어보세요.</p>
+		{/if}
 		<div bind:this={piano} class="pitch-piano" role="group" aria-label="피아노 건반">
 			{#each PITCH_NAMES as name, index (name)}
 				<button
 					class="pitch-key"
 					class:sharp={name.endsWith('♯')}
-					class:selected={selected.includes(index)}
+					class:selected={playing && selected.includes(index)}
 					style:left={`${(keyCenters[index] / 7) * 100}%`}
 					type="button"
-					aria-disabled={!playing || pending || remaining === 0}
-					aria-pressed={noteCount > 1 ? selected.includes(index) : undefined}
+					aria-disabled={phase === 'loading' || (playing && (pending || remaining === 0))}
+					aria-pressed={playing && noteCount > 1 ? selected.includes(index) : undefined}
 					onclick={(event) => {
-						if (event.isTrusted) toggleKey(index);
+						if (!event.isTrusted) return;
+						if (phase === 'idle') void previewKey(index);
+						else toggleKey(index);
 					}}
 				>
 					{name}
 				</button>
 			{/each}
 		</div>
+		{#if phase === 'idle' && previewError}
+			<GameFeedback tone="warn" title={previewError} />
+		{/if}
 		{#if playing}
 			<div class="pitch-actions">
 				<button

@@ -97,11 +97,11 @@
 		margin-bottom: 1em;
 		padding-inline-start: 2em;
 
-		li {
+		> li {
 			margin-top: 0.3em;
 
-			p:first-child {
-				margin-top: 1em !important;
+			> p {
+				margin-bottom: 0.3em;
 			}
 		}
 	}
