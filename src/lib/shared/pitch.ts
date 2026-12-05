@@ -33,12 +33,14 @@ export function createPitchAudio(midiNotes: readonly number[]): string {
 			const amplitude =
 				(velocity * (n === 1 ? 1 : brightness ** (n - 1) * between(0.8, 1.2))) / n ** 0.3;
 			const decay = baseDecay * (1 + 0.55 * (n - 1));
+			// The two strings share an attack phase so the fundamental cannot cancel at the strike.
+			const phase = between(0, 2 * Math.PI);
 			for (const ratio of [1, detune]) {
 				partials.push({
 					frequency: stretched * ratio,
 					amplitude: amplitude / 2,
 					decay,
-					phase: between(0, 2 * Math.PI)
+					phase
 				});
 			}
 		}
