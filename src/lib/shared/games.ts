@@ -166,13 +166,14 @@ export function getColorBoard(seed: number, round: number) {
 	const hue = Math.floor(randomAt(seed, round, 1) * 360);
 	// Fixed lightness and chroma keep the OKLab distance consistent across hues.
 	// These values also keep every generated color within the sRGB gamut.
-	const lightness = 60;
+	const lightness = 65;
 	const difference = Math.max(2.5, 15 - round * 0.65);
+	const direction = randomAt(seed, round, 5) < 0.5 ? -1 : 1;
 	return {
 		side,
 		target: Math.floor(randomAt(seed, round, 4) * side * side),
 		base: `oklch(${lightness}% 0.08 ${hue})`,
-		accent: `oklch(${(lightness + difference).toFixed(2)}% 0.08 ${hue})`
+		accent: `oklch(${(lightness + direction * difference).toFixed(2)}% 0.08 ${hue})`
 	};
 }
 

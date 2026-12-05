@@ -3,24 +3,17 @@
 	import Square from '@lucide/svelte/icons/square';
 	import SquareCheck from '@lucide/svelte/icons/square-check';
 
+	import type { ReviewPreview } from '$lib/types/review.type.js';
+	import type { PageData } from '../$types.js';
+
+	import { resolve } from '$app/paths';
 	import ActionForm from '$components/ActionForm.svelte';
 	import Dialog from '$components/Dialog.svelte';
 	import FormField from '$components/FormField.svelte';
 	import InlineActionForm from '$components/InlineActionForm.svelte';
 	import { formatKst } from '$lib/shared/format-kst.js';
 
-	type Winner = {
-		playId: string;
-		nickname: string;
-		realName: string;
-		email: string;
-		createdAt: string;
-		claimedAt: string | null;
-		cancelledAt: string | null;
-		cancelReason: string | null;
-		/** 당첨에 쓴 평가가 지워졌으면 삭제 직전 내용 */
-		deletedReview: { title: string; comment: string } | null;
-	};
+	type Winner = PageData['winners'][number];
 
 	let { winners }: { winners: Winner[] } = $props();
 
@@ -37,6 +30,13 @@
 	};
 </script>
 
+{#snippet reviewLink(review: ReviewPreview, courseName: string, courseId: string)}
+	<a href={resolve('/academic/reviews/[reviewId]', { reviewId: review.id })}>
+		{review.title || '(제목 없음)'}
+	</a>
+	<p class="review-meta">{courseName} ({courseId}) · {formatKst(review.createdAt)}</p>
+{/snippet}
+
 {#if winners.length === 0}
 	<p class="empty">아직 당첨자가 없습니다.</p>
 {:else}
@@ -48,7 +48,7 @@
 					<th>닉네임</th>
 					<th>이메일</th>
 					<th>당첨 시각</th>
-					<th>평가</th>
+					<th>강의평가</th>
 					<th>수령 완료</th>
 					<th>취소</th>
 				</tr>
@@ -60,15 +60,36 @@
 						<td>@{winner.nickname}</td>
 						<td>{winner.email}</td>
 						<td>{formatKst(winner.createdAt)}</td>
-						<td>
-							{#if winner.deletedReview}
-								<details class="deleted-review">
-									<summary class="status-badge is-deleted">평가 삭제됨</summary>
-									<p><strong>{winner.deletedReview.title || '(제목 없음)'}</strong></p>
-									<p>{winner.deletedReview.comment || '(내용 없음)'}</p>
-								</details>
+						<td class="reviews">
+							<span class="status-badge">당첨에 사용</span>
+							{#if winner.winningReview}
+								<div class="winning-review">
+									{@render reviewLink(
+										winner.winningReview,
+										winner.winningCourseName,
+										winner.winningCourseId
+									)}
+								</div>
 							{:else}
-								<span class="review-ok">있음</span>
+								<p class="review-meta">{winner.winningCourseName} ({winner.winningCourseId})</p>
+								{#if winner.deletedReview}
+									<details class="deleted-review">
+										<summary>{winner.deletedReview.title || '(제목 없음)'} · 삭제됨</summary>
+										<p>{winner.deletedReview.comment || '(내용 없음)'}</p>
+									</details>
+								{:else}
+									<p class="review-meta">삭제된 강의평가 · 내용 기록 없음</p>
+								{/if}
+							{/if}
+							{#if winner.otherReviews.length > 0}
+								<details class="other-reviews">
+									<summary>다른 강의평가 {winner.otherReviews.length}건</summary>
+									<ul>
+										{#each winner.otherReviews as review (review.id)}
+											<li>{@render reviewLink(review, review.courseName, review.courseId)}</li>
+										{/each}
+									</ul>
+								</details>
 							{/if}
 						</td>
 						{#if winner.cancelledAt !== null}
@@ -163,18 +184,35 @@
 	.cancelled-note {
 		white-space: normal;
 	}
-	.status-badge.is-deleted {
+	.reviews {
+		min-width: 12rem;
+		max-width: 20rem;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.winning-review,
+	.deleted-review,
+	.other-reviews {
+		margin-top: 0.3rem;
+	}
+	.review-meta {
+		color: var(--gray-text);
+		font-size: inherit;
+	}
+	.reviews summary {
 		cursor: pointer;
-		background: var(--warn-bg);
-		color: var(--warn-text);
 	}
 	.deleted-review p {
 		margin-top: 0.2rem;
-		max-width: 16rem;
-		white-space: normal;
+		font-size: inherit;
+		white-space: pre-wrap;
 	}
-	.review-ok {
-		color: var(--gray-text);
+	.other-reviews ul {
+		margin-top: 0.3rem;
+		padding-inline-start: 1rem;
+	}
+	.other-reviews li + li {
+		margin-top: 0.3rem;
 	}
 	.target {
 		margin-bottom: 0.6rem;
