@@ -187,6 +187,26 @@ export async function findRecentReviewPreviews(limit: number): Promise<ReviewPre
 		.limit(limit);
 }
 
+export async function findReviewPreviewsByUsers(userIds: UserId[]) {
+	if (userIds.length === 0) return [];
+	return await getDatabase()
+		.select({
+			userId: reviews.userId,
+			review: {
+				id: reviews.id,
+				title: reviews.title,
+				createdAt: reviews.createdAt,
+				courseName: courses.name,
+				courseId: courseOfferings.courseId
+			}
+		})
+		.from(reviews)
+		.innerJoin(courseOfferings, eq(courseOfferings.id, reviews.offeringId))
+		.innerJoin(courses, eq(courses.id, courseOfferings.courseId))
+		.where(inArray(reviews.userId, userIds))
+		.orderBy(desc(reviews.createdAt), desc(reviews.id));
+}
+
 export async function updateReviewById(
 	reviewId: ReviewId,
 	reviewUpdate: ReviewUpdate

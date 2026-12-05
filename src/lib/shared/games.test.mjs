@@ -227,23 +227,25 @@ test('타일 위치는 범위 안에서 달라지고 서버와 클라이언트�
 	assert.ok(targets.size > 10);
 });
 
-test('같은 단계의 색 차이는 색상에 관계없이 일정하고 단계가 오르면 줄어든다', () => {
-	const differenceAt = (seed, round) => {
+test('정답 타일은 무작위로 밝거나 어둡고, 같은 단계에서 명도 차이의 크기는 일정하다', () => {
+	const lightnessDeltaAt = (seed, round) => {
 		const { base, accent } = getColorBoard(seed, round);
 		const pattern = /^oklch\(([\d.]+)% 0\.08 (\d+)\)$/;
 		const baseMatch = base.match(pattern);
 		const accentMatch = accent.match(pattern);
 		assert.ok(baseMatch && accentMatch);
 		assert.equal(baseMatch[2], accentMatch[2]);
-		return Number(accentMatch[1]) - Number(baseMatch[1]);
+		return Math.round((Number(accentMatch[1]) - Number(baseMatch[1])) * 100) / 100;
 	};
 	for (const round of [0, 5, 19, 20, 100]) {
-		const expected = differenceAt(0, round);
-		for (let seed = 1; seed < 100; seed++) assert.equal(differenceAt(seed, round), expected);
+		const difference = Math.abs(lightnessDeltaAt(0, round));
+		const deltas = new Set(Array.from({ length: 100 }, (_, seed) => lightnessDeltaAt(seed, round)));
+		assert.deepEqual(deltas, new Set([-difference, difference]));
 	}
-	assert.ok(differenceAt(0, 0) > differenceAt(0, 5));
-	assert.ok(differenceAt(0, 5) > differenceAt(0, 20));
-	assert.equal(differenceAt(0, 20), differenceAt(0, 100));
+	const differenceAt = (round) => Math.abs(lightnessDeltaAt(0, round));
+	assert.ok(differenceAt(0) > differenceAt(5));
+	assert.ok(differenceAt(5) > differenceAt(20));
+	assert.equal(differenceAt(20), differenceAt(100));
 });
 
 test('순발력에서 한 번의 빠른 입력은 허용하고 반복되는 초고속 입력을 감지한다', () => {
