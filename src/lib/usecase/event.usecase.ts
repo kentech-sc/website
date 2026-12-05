@@ -3,6 +3,7 @@ import type { EventPlayId, EventTicketId } from '$lib/types/event.type.js';
 import type { User, UserId } from '$lib/types/user.type.js';
 
 import * as EventRepository from '$lib/repositories/event.repository.js';
+import * as ReviewRepository from '$lib/repositories/review.repository.js';
 import { transaction } from '$lib/server/db.js';
 import * as ActivityLogService from '$lib/services/activity-log.service.js';
 import * as EventService from '$lib/services/event.service.js';
@@ -57,12 +58,13 @@ export async function getEventAdminPage(user: User, selectedUserId: string | nul
 		UserService.findUserAdminOptions()
 	]);
 	const selectedUser = users.find((option) => option.id === selectedUserId) ?? null;
-	const [selectedBlock, selectedTickets] = selectedUser
-		? await Promise.all([
-				EventRepository.findBlock(event.id, selectedUser.id),
-				EventRepository.findTicketsByUser(event.id, selectedUser.id)
-			])
-		: [null, []];
+	const winnerUserIds = [...new Set(winners.map(({ play }) => play.userId))];
+	const [selectedBlock, selectedTickets, winnerReviews] = await Promise.all([
+		selectedUser ? EventRepository.findBlock(event.id, selectedUser.id) : null,
+		selectedUser ? EventRepository.findTicketsByUser(event.id, selectedUser.id) : [],
+		ReviewRepository.findReviewPreviewsByUsers(winnerUserIds)
+	]);
+	const userIdToReviews = Map.groupBy(winnerReviews, ({ userId }) => userId);
 
 	return {
 		event: {
@@ -73,12 +75,12 @@ export async function getEventAdminPage(user: User, selectedUserId: string | nul
 			winnerCount: event.winnerCount
 		},
 		ticketStats,
-		winners: winners.map(({ play, nickname, realName, email, deletedReview }) => ({
+		winners: winners.map(({ play, ...winner }) => ({
+			...winner,
 			playId: play.id,
-			nickname,
-			realName,
-			email,
-			deletedReview,
+			otherReviews: (userIdToReviews.get(play.userId) ?? [])
+				.filter(({ review }) => review.id !== winner.winningReview?.id)
+				.map(({ review }) => review),
 			createdAt: play.createdAt,
 			claimedAt: play.claimedAt,
 			cancelledAt: play.cancelledAt,

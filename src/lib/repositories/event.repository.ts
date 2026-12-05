@@ -17,10 +17,13 @@ import type { UserId } from '$lib/types/user.type.js';
 
 import {
 	activityLogs,
+	courseOfferings,
+	courses,
 	eventBlocks,
 	eventPlays,
 	events,
 	eventTickets,
+	reviews,
 	userProfiles,
 	users
 } from '$lib/server/database/schema.js';
@@ -183,16 +186,7 @@ export type EventBlockCreate = Pick<
 	'eventId' | 'userId' | 'blockedBy' | 'reason'
 >;
 
-export type DeletedReviewSnapshot = { title: string; comment: string };
-
-export type EventWinner = {
-	play: EventPlayEntity;
-	nickname: string;
-	realName: string;
-	email: string;
-	/** 당첨에 쓴 응모권의 평가가 지워졌으면 활동 기록에 남은 마지막 모습. 지워지지 않았으면 `null`. */
-	deletedReview: DeletedReviewSnapshot | null;
-};
+type DeletedReviewSnapshot = { title: string | null; comment: string | null };
 
 function activeWinOf(playId: EventPlayId) {
 	return and(
@@ -213,22 +207,31 @@ export async function findTicketById(ticketId: EventTicketId): Promise<EventTick
 }
 
 /** 취소된 당첨도 포함한다. 최신순. */
-export async function findWinners(eventId: EventId): Promise<EventWinner[]> {
-	const rows = await getDatabase()
+export async function findWinners(eventId: EventId) {
+	return await getDatabase()
 		.select({
 			play: getTableColumns(eventPlays),
 			nickname: users.nickname,
 			realName: userProfiles.realName,
 			email: userProfiles.email,
-			reviewId: eventTickets.reviewId,
-			// 평가는 하드 삭제라, 지워진 평가의 내용은 삭제 활동 기록에서 가져온다.
-			deletedSnapshot: sql<Partial<DeletedReviewSnapshot> | null>`(
-				select ${activityLogs.beforeSnapshot} from ${activityLogs}
-				where ${activityLogs.targetType} = 'review'
+			winningCourseName: courses.name,
+			winningCourseId: courseOfferings.courseId,
+			winningReview: { id: reviews.id, title: reviews.title, createdAt: reviews.createdAt },
+			// 발급 당시 존재했던 평가만 찾는다. 같은 강좌에 다시 쓴 평가는 제외한다.
+			deletedReview: sql<DeletedReviewSnapshot | null>`(
+				select jsonb_build_object(
+					'title', ${activityLogs.beforeSnapshot} ->> 'title',
+					'comment', ${activityLogs.beforeSnapshot} ->> 'comment'
+				)
+				from ${activityLogs}
+				where ${eventTickets.reviewId} is null
+					and ${activityLogs.targetType} = 'review'
 					and ${activityLogs.action} = 'delete'
 					and ${activityLogs.beforeSnapshot} ->> 'userId' = ${eventPlays.userId}::text
 					and ${activityLogs.beforeSnapshot} ->> 'offeringId' = ${eventTickets.offeringId}::text
-				order by ${activityLogs.createdAt} desc
+					and ${activityLogs.createdAt} >= ${eventTickets.createdAt}
+					and (${activityLogs.beforeSnapshot} ->> 'createdAt')::timestamptz <= ${eventTickets.createdAt}
+				order by ${activityLogs.createdAt}, ${activityLogs.id}
 				limit 1
 			)`
 		})
@@ -236,15 +239,11 @@ export async function findWinners(eventId: EventId): Promise<EventWinner[]> {
 		.innerJoin(users, eq(users.id, eventPlays.userId))
 		.innerJoin(userProfiles, eq(userProfiles.userId, eventPlays.userId))
 		.innerJoin(eventTickets, eq(eventTickets.id, eventPlays.ticketId))
+		.innerJoin(courseOfferings, eq(courseOfferings.id, eventTickets.offeringId))
+		.innerJoin(courses, eq(courses.id, courseOfferings.courseId))
+		.leftJoin(reviews, eq(reviews.id, eventTickets.reviewId))
 		.where(and(eq(eventPlays.eventId, eventId), eq(eventPlays.outcome, 'win')))
 		.orderBy(desc(eventPlays.createdAt), desc(eventPlays.id));
-	return rows.map(({ reviewId, deletedSnapshot, ...winner }) => ({
-		...winner,
-		deletedReview:
-			reviewId === null
-				? { title: deletedSnapshot?.title ?? '', comment: deletedSnapshot?.comment ?? '' }
-				: null
-	}));
 }
 
 /** 취소되지 않은 당첨만 바꾼다. 아니면 `null`. */
