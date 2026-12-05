@@ -11,6 +11,7 @@ import { APP_ERROR } from '$lib/shared/rule.js';
 export function getAdminPermissions(user: User) {
 	return {
 		canManageUsers: hasCapability(user, 'user.manage'),
+		canManageOfferings: hasCapability(user, 'course.manage'),
 		canSendPush: hasCapability(user, 'push.send'),
 		canManageBanner: hasCapability(user, 'banner.manage'),
 		canCleanup: hasCapability(user, 'system.cleanup'),

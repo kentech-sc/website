@@ -118,6 +118,7 @@ export async function editFeedback(
 
 export const supportFeedback = FeedbackService.supportFeedbackById;
 export const cancelFeedbackSupport = FeedbackService.cancelFeedbackSupportById;
+export const setFeedbackReview = FeedbackService.setFeedbackReviewById;
 
 export async function respondToFeedback(submissionId: SubmissionId, user: User, response: string) {
 	return await transaction(async () => {

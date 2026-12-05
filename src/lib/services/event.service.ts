@@ -16,7 +16,7 @@ import * as UserRepository from '$lib/repositories/user.repository.js';
 import * as EventRule from '$lib/rules/event.rule.js';
 import { AppError, assertRule } from '$lib/server/errors.js';
 import { assertUuid } from '$lib/server/id.js';
-import { CURRENT_EVENT_SLUG, getEventPhase } from '$lib/shared/event.js';
+import { CURRENT_EVENT_SLUG, getEventPhase, getTicketIssuancePhase } from '$lib/shared/event.js';
 import { PINBALL_ENGINE_VERSION } from '$lib/shared/pinball/engine.js';
 import { SEED_POOL } from '$lib/shared/pinball/seed-pool.js';
 import { APP_ERROR } from '$lib/shared/rule.js';
@@ -56,7 +56,7 @@ export async function issueReviewTicket(
 	nowIso: string
 ): Promise<EventTicketEntity | null> {
 	const event = await EventRepository.findEventBySlug(CURRENT_EVENT_SLUG);
-	if (!event || getEventPhase(event, nowIso) !== 'open') return null;
+	if (!event || getTicketIssuancePhase(event, nowIso) !== 'open') return null;
 	if (await EventRepository.findBlock(event.id, userId)) return null;
 	// 이벤트 전에 쓴 평가를 지우고 다시 써도 새로 쓴 평가로 치지 않는다.
 	if (await EventRepository.hasReviewCreatedBefore(userId, review.offeringId, event.startsAt)) {

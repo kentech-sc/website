@@ -85,17 +85,6 @@ const ROLE_CAPABILITIES: Record<UserGroupType, Capability[]> = {
 		'banner.manage',
 		'event.manage',
 		'system.cleanup'
-	],
-	[UserGroup.Auditor]: [
-		'board.free.write',
-		'post.like',
-		'comment.write',
-		'review.write',
-		'petition.write',
-		'petition.sign',
-		'feedback.write',
-		'feedback.support',
-		'meetup.use'
 	]
 };
 

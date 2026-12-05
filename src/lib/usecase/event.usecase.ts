@@ -7,7 +7,7 @@ import { transaction } from '$lib/server/db.js';
 import * as ActivityLogService from '$lib/services/activity-log.service.js';
 import * as EventService from '$lib/services/event.service.js';
 import * as UserService from '$lib/services/user.service.js';
-import { getEventPhase, remainingPrizes } from '$lib/shared/event.js';
+import { getEventPhase, getTicketIssuancePhase, remainingPrizes } from '$lib/shared/event.js';
 import { PINBALL_ENGINE_VERSION } from '$lib/shared/pinball/engine.js';
 
 export async function getPinballPage(user: User) {
@@ -18,11 +18,13 @@ export async function getPinballPage(user: User) {
 		EventRepository.findActiveWin(event.id, user.id),
 		EventRepository.findPlaysByUser(event.id, user.id)
 	]);
+	const nowIso = new Date().toISOString();
 	return {
 		event: {
 			startsAt: event.startsAt,
 			endsAt: event.endsAt,
-			phase: getEventPhase(event, new Date().toISOString()),
+			phase: getEventPhase(event, nowIso),
+			ticketIssuanceOpen: getTicketIssuancePhase(event, nowIso) === 'open',
 			remainingPrizes: remainingPrizes(event)
 		},
 		blocked: block !== null,

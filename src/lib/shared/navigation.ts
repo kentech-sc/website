@@ -1,4 +1,5 @@
 import { resolve } from '$app/paths';
+import { getAdminModules } from '$lib/shared/admin-access.js';
 import { BOARD_DEFINITIONS } from '$lib/shared/board.js';
 import { BoardId } from '$lib/types/board.type.js';
 
@@ -11,9 +12,19 @@ export type NavigationLink = {
 
 export type NavigationItem = NavigationLink | { label: string; children: NavigationLink[] };
 
+export function getAdminNavigation(permissions: Parameters<typeof getAdminModules>[0]) {
+	const links = {
+		offerings: { label: '개설 강의 관리', href: resolve('/admin/offerings') },
+		banners: { label: '배너 관리', href: resolve('/admin/banners') },
+		notifications: { label: '전체 알림', href: resolve('/admin/notifications') },
+		users: { label: '사용자 관리', href: resolve('/admin/users') },
+		events: { label: '이벤트 관리', href: resolve('/admin/events') }
+	};
+	return getAdminModules(permissions).map((id) => links[id]);
+}
+
 export function getMainNavigation(options: {
-	canManageOfferings: boolean;
-	canAccessAdmin: boolean;
+	adminPermissions: Parameters<typeof getAdminModules>[0];
 	laundryUrl: string | null;
 	showEvent: boolean;
 }): NavigationItem[] {
@@ -27,9 +38,7 @@ export function getMainNavigation(options: {
 		{ label: '시간표', href: resolve('/academic/timetable') },
 		{ label: '강의평가', href: resolve('/academic/reviews') }
 	];
-	if (options.canManageOfferings) {
-		academicLinks.push({ label: '개설 강의 관리', href: resolve('/academic/offerings') });
-	}
+	const adminLinks = getAdminNavigation(options.adminPermissions);
 
 	return [
 		{ label: '게시판', children: boardLinks },
@@ -69,6 +78,6 @@ export function getMainNavigation(options: {
 		},
 		// 행사 기간에만 드롭다운 없이 바로 가는 칸을 둔다.
 		...(options.showEvent ? [{ label: '이벤트', href: resolve('/events/pinball') }] : []),
-		...(options.canAccessAdmin ? [{ label: '관리', href: resolve('/admin') }] : [])
+		...(adminLinks.length ? [{ label: '관리', children: adminLinks }] : [])
 	];
 }

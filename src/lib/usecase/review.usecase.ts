@@ -1,10 +1,9 @@
 import type { ActivityLogCreate } from '$lib/types/activity-log.type.js';
-import type { CourseId } from '$lib/types/course.type.js';
 import type { Page } from '$lib/types/general.type.js';
-import type { ProfessorId } from '$lib/types/professor.type.js';
 import type {
 	ReviewCreate,
 	ReviewId,
+	ReviewListFilters,
 	ReviewUpdate,
 	Review,
 	ReviewEntity
@@ -65,15 +64,10 @@ export async function getReviewFormOptions(user: User) {
 	};
 }
 
-export async function getReviewPage(
-	page: number,
-	user: User,
-	courseId?: CourseId,
-	professorId?: ProfessorId
-) {
+export async function getReviewPage(page: number, user: User, filters: ReviewListFilters) {
 	const limit = 10;
 	const skip = (page - 1) * limit;
-	const reviewPage = await ReviewService.getReviewPage(limit, skip, professorId, courseId);
+	const reviewPage = await ReviewService.getReviewPage(limit, skip, filters);
 	reviewPage.items = await fillReviews(reviewPage.items);
 
 	return {

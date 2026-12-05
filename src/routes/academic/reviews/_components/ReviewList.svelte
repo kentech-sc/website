@@ -6,10 +6,13 @@
 
 	import PaginatedList from '$components/PaginatedList.svelte';
 
-	const { reviewPage }: { reviewPage: Page<Review> } = $props();
+	const { reviewPage, hasQuery }: { reviewPage: Page<Review>; hasQuery: boolean } = $props();
 </script>
 
-<PaginatedList page={reviewPage} emptyMessage="작성된 강의평가가 없습니다.">
+<PaginatedList
+	page={reviewPage}
+	emptyMessage={hasQuery ? '검색 결과가 없습니다.' : '작성된 강의평가가 없습니다.'}
+>
 	{#snippet item(review)}
 		<ReviewListItem {review} />
 	{/snippet}

@@ -1,11 +1,13 @@
 <script lang="ts">
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+	import Music2 from '@lucide/svelte/icons/music-2';
 	import Palette from '@lucide/svelte/icons/palette';
 	import Recycle from '@lucide/svelte/icons/recycle';
 	import Trophy from '@lucide/svelte/icons/trophy';
 	import Zap from '@lucide/svelte/icons/zap';
 
 	import GamePanel from './_components/GamePanel.svelte';
+	import PitchPanel from './_components/PitchPanel.svelte';
 	import RecyclingPanel from './_components/RecyclingPanel.svelte';
 
 	import type { GameId, GamePeriod, GameStanding } from '$lib/types/game.type.js';
@@ -51,7 +53,7 @@
 <svelte:head
 	><meta
 		name="description"
-		content="켄텍 총학생회 미니게임. 순발력·절대색감·분리배출 게임과 종목별 주간·역대 순위."
+		content="켄텍 총학생회 미니게임. 순발력·절대색감·절대음감·분리배출 게임과 종목별 주간·역대 순위."
 	/></svelte:head
 >
 
@@ -69,7 +71,9 @@
 				<span class="card-icon"
 					>{#if game === 'reaction'}<Zap size="1.6rem" />{:else if game === 'color'}<Palette
 							size="1.6rem"
-						/>{:else}<Recycle size="1.6rem" />{/if}</span
+						/>{:else if game === 'pitch'}<Music2 size="1.6rem" />{:else}<Recycle
+							size="1.6rem"
+						/>{/if}</span
 				>
 				<span class="card-copy"
 					><strong>{GAME_INFO[game].title}</strong><span>{GAME_INFO[game].description}</span><small
@@ -84,6 +88,8 @@
 	<div class="games-layout">
 		{#if selected === 'recycling'}
 			<RecyclingPanel canRank={data.canRank} personalScore={personal} onSaved={invalidateAll} />
+		{:else if selected === 'pitch'}
+			<PitchPanel canRank={data.canRank} personalScore={personal} onSaved={invalidateAll} />
 		{:else}
 			{#key selected}<GamePanel
 					game={selected}

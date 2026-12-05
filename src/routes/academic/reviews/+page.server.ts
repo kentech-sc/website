@@ -2,14 +2,16 @@ import { withLoadErrorHandling } from '$lib/server/errors.js';
 import * as ReviewUsecase from '$lib/usecase/review.usecase.js';
 
 export const load = withLoadErrorHandling(async ({ url, locals }) => {
-	const courseIdRaw = url.searchParams.get('course');
-	const courseId = courseIdRaw ?? undefined;
-
-	const professorIdRaw = url.searchParams.get('professor');
-	const professorId = professorIdRaw ?? undefined;
+	const courseId = url.searchParams.get('course') ?? '';
+	const professorId = url.searchParams.get('professor') ?? '';
+	const query = url.searchParams.get('query')?.trim() ?? '';
 
 	const page = Math.max(1, Number(url.searchParams.get('page') ?? '1') || 1);
-	const reviewResult = await ReviewUsecase.getReviewPage(page, locals.user, courseId, professorId);
+	const reviewResult = await ReviewUsecase.getReviewPage(page, locals.user, {
+		courseId,
+		professorId,
+		query
+	});
 	const { courses, professors, courseIdsByProfessor } =
 		await ReviewUsecase.getReviewFilterOptions();
 
@@ -20,6 +22,7 @@ export const load = withLoadErrorHandling(async ({ url, locals }) => {
 		courseIdsByProfessor,
 		courseId,
 		professorId,
+		query,
 		canCreateReview: reviewResult.canCreateReview
 	};
 });
