@@ -1,8 +1,8 @@
 <script lang="ts">
-	import PetitionWorkflow from '../../_components/PetitionWorkflow.svelte';
 	import SubmissionArticle from '../../_components/SubmissionArticle.svelte';
 	import SubmissionHeader from '../../_components/SubmissionHeader.svelte';
 	import SubmissionResponse from '../../_components/SubmissionResponse.svelte';
+	import SubmissionWorkflow from '../../_components/SubmissionWorkflow.svelte';
 	import SupportList from '../../_components/SupportList.svelte';
 
 	import type { FileMeta } from '$lib/types/file-meta.type.js';
@@ -25,7 +25,7 @@
 
 	<SubmissionArticle submission={petition} {user} {permissions} />
 	<FileList {fileMetas} isEditing={false} />
-	<PetitionWorkflow submissionId={petition.id} status={petition.status} {permissions} />
+	<SubmissionWorkflow submission={petition} {permissions} />
 	<SubmissionResponse submission={petition} {permissions} listHref="/channel/petitions" />
 	<SupportList {supporterNames} />
 </section>

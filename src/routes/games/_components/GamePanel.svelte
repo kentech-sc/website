@@ -32,7 +32,7 @@
 		personalScore,
 		onSaved
 	}: {
-		game: Exclude<GameId, 'recycling'>;
+		game: Extract<GameId, 'reaction' | 'color'>;
 		initialReactionCourses: string[];
 		canRank: boolean;
 		personalScore: number | null;
@@ -55,6 +55,8 @@
 	let answers = $state<number[]>([]);
 	let colorLevel = $state(0);
 	let rankedBoard = $state<RankedColorBoard>();
+	/** The board left on screen when a color run ended, to point out the different tile. */
+	let answerBoard = $state<{ side: number; colors: string[]; target: number }>();
 	let colorPending = $state(false);
 	let runCourses = $state<string[] | null>(null);
 	const reactionCourses = $derived(runCourses ?? initialReactionCourses);
@@ -136,9 +138,25 @@
 		}
 	};
 
+	const captureAnswerBoard = () => {
+		if (practice) {
+			const { side, target, base, accent } = getColorBoard(session?.seed ?? 0, colorLevel);
+			const colors = Array.from({ length: side ** 2 }, (_, index) =>
+				index === target ? accent : base
+			);
+			return { side, colors, target };
+		}
+		if (!rankedBoard) return undefined;
+		// The ranked board carries only colors: the different tile is the one whose color is unique.
+		const { side, colors } = rankedBoard;
+		const target = colors.findIndex((color) => colors.indexOf(color) === colors.lastIndexOf(color));
+		return target < 0 ? undefined : { side, colors: [...colors], target };
+	};
+
 	const finish = (reason: FinishReason) => {
 		if (!session || !active) return;
 		clearTimers();
+		answerBoard = game === 'color' && reason !== 'complete' ? captureAnswerBoard() : undefined;
 		score = game === 'reaction' ? calculateReactionScore(answers)! : colorLevel;
 		saveRunId = session.id;
 		phase = 'done';
@@ -173,6 +191,8 @@
 		if (!practice) {
 			try {
 				const { token } = await post({ action: 'reaction-signal', runId: id });
+				if (!isCurrentRun(id, 'waiting')) return;
+				await post({ action: 'reaction-prepare', runId: id, token });
 				if (isCurrentRun(id, 'waiting')) showReactionSignal(token);
 			} catch (error) {
 				if (isCurrentRun(id, 'waiting')) {
@@ -255,13 +275,13 @@
 		}
 	};
 
-	const register = async (courseIndex: number) => {
+	const register = async (courseIndex: number, pressedAt: number) => {
 		if (phase === 'waiting' || (phase === 'ready' && answers.length !== courseIndex)) {
 			stop('부정 출발', '버튼이 열리기 전에 클릭 · 이번 기록 미등록');
 			return;
 		}
 		if (phase !== 'ready' || !session) return;
-		let elapsed = Math.round(performance.now() - readyAt);
+		let elapsed = Math.round(pressedAt - readyAt);
 		clearTimers();
 		if (elapsed > REACTION_WINDOW_MS) {
 			stop('입력 시간 초과', '수강신청 버튼 활성화 후 2초 이내 선택');
@@ -271,7 +291,7 @@
 			const runId = session.id;
 			phase = 'processing';
 			try {
-				const result = await post({ action: 'reaction-click', runId, token: signalToken });
+				const result = await post({ action: 'reaction-click', runId, token: signalToken, elapsed });
 				if (!isCurrentRun(runId, 'processing')) return;
 				elapsed = result.elapsed;
 			} catch (error) {
@@ -413,6 +433,23 @@
 				</dl>
 			{:else}
 				<p>{message}</p>
+				{#if answerBoard}
+					<figure class="answer-board">
+						<div
+							class="answer-tiles"
+							style:grid-template-columns={`repeat(${answerBoard.side}, 1fr)`}
+						>
+							{#each answerBoard.colors as color, index (index)}
+								<span class:is-answer={index === answerBoard.target} style:background={color}
+								></span>
+							{/each}
+						</div>
+						<figcaption>
+							정답 위치 {Math.floor(answerBoard.target / answerBoard.side) + 1}행
+							{(answerBoard.target % answerBoard.side) + 1}열
+						</figcaption>
+					</figure>
+				{/if}
 			{/if}
 			<p class="personal-best">
 				내 역대 최고 <b>{personalScore === null ? '—' : formatGameScore(game, personalScore)}</b>
@@ -475,7 +512,7 @@
 		</div>
 		{#if colorPlaying}
 			<button
-				class="ui-button is-compact cancel-game"
+				class="ui-button cancel-game"
 				onclick={() => stop('게임 중단', '이번 기록 미등록', 'info')}>중단</button
 			>
 		{:else}

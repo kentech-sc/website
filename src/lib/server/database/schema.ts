@@ -21,7 +21,6 @@ import {
 	throttles
 } from './app.schema.js';
 import {
-	anonymousReports,
 	comments,
 	postFiles,
 	postLikes,
@@ -64,7 +63,6 @@ export * from './user.schema.js';
 	comments,
 	submissions,
 	submissionSupports,
-	anonymousReports,
 	reviews,
 	fileMetas,
 	banners,

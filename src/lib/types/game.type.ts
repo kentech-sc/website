@@ -1,7 +1,7 @@
 import type { RecyclingItem } from '$lib/shared/recycling.js';
 import type { UserHouse } from './user.type.js';
 
-export type GameId = 'reaction' | 'color' | 'recycling';
+export type GameId = 'reaction' | 'color' | 'pitch' | 'recycling';
 export type GamePeriod = 'week' | 'all';
 
 export interface GameSession {
@@ -9,7 +9,15 @@ export interface GameSession {
 	game: GameId;
 	seed?: number;
 	board?: RankedColorBoard;
+	pitch?: PitchPrompt;
 	recycling?: RecyclingPrompt;
+}
+
+export interface PitchPrompt {
+	token: string;
+	/** How many notes sound together, so how many keys the player has to pick. */
+	count: number;
+	audio: string;
 }
 
 export interface RecyclingPrompt {
@@ -25,7 +33,8 @@ export interface RankedColorBoard {
 
 export interface ReactionRunState {
 	answers: number[];
-	signal: { token: string; readyAt: number } | null;
+	signal: { token: string; readyAt: number; networkAllowance?: number } | null;
+	bestRoundTrip?: number;
 }
 
 export interface ColorRunState {
@@ -40,7 +49,12 @@ export interface RecyclingRunState {
 	token: string | null;
 }
 
-export type GameRunState = ReactionRunState | ColorRunState | RecyclingRunState;
+export interface PitchRunState {
+	pitchCleared: number;
+	token: string | null;
+}
+
+export type GameRunState = ReactionRunState | ColorRunState | RecyclingRunState | PitchRunState;
 
 export interface GameStanding {
 	userId: string;

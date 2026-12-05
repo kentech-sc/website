@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 
 import { AppError } from '$lib/server/errors.js';
-import { isGameId, isGameRunId } from '$lib/shared/games.js';
+import { isGameId, isGameRunId, isPitchChord } from '$lib/shared/games.js';
 import { isRecyclingChoice } from '$lib/shared/recycling.js';
 import * as GameUsecase from '$lib/usecase/game.usecase.js';
 
@@ -46,8 +46,20 @@ export const POST = async ({ request, locals, url }) => {
 					headers: { 'Cache-Control': 'no-store' }
 				});
 			}
-			if (body.action === 'reaction-click' && 'token' in body && isGameRunId(body.token)) {
-				return json(await GameUsecase.recordReactionClick(body.runId, body.token, locals.user));
+			if (body.action === 'reaction-prepare' && 'token' in body && isGameRunId(body.token)) {
+				await GameUsecase.prepareReactionSignal(body.runId, body.token, locals.user);
+				return json({ ready: true }, { headers: { 'Cache-Control': 'no-store' } });
+			}
+			if (
+				body.action === 'reaction-click' &&
+				'token' in body &&
+				isGameRunId(body.token) &&
+				'elapsed' in body &&
+				typeof body.elapsed === 'number'
+			) {
+				return json(
+					await GameUsecase.recordReactionClick(body.runId, body.token, body.elapsed, locals.user)
+				);
 			}
 			if (
 				body.action === 'color-choice' &&
@@ -64,9 +76,28 @@ export const POST = async ({ request, locals, url }) => {
 					}
 				);
 			}
+			if (body.action === 'reveal') {
+				return json(await GameUsecase.revealGameAnswer(body.runId, locals.user), {
+					headers: { 'Cache-Control': 'no-store' }
+				});
+			}
 			if (body.action === 'cancel') {
 				await GameUsecase.cancelGame(body.runId, locals.user);
 				return json({ cancelled: true });
+			}
+			if (
+				body.action === 'pitch-choice' &&
+				'token' in body &&
+				isGameRunId(body.token) &&
+				'notes' in body &&
+				isPitchChord(body.notes)
+			) {
+				return json(
+					await GameUsecase.recordPitchChoice(body.runId, body.token, body.notes, locals.user),
+					{
+						headers: { 'Cache-Control': 'no-store' }
+					}
+				);
 			}
 			if (
 				body.action === 'recycling-choice' &&

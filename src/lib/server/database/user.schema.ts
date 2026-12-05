@@ -21,7 +21,7 @@ export const users = appSchema.table(
 		check('users_house_check', sql`${table.house} in ('tesla', 'edison')`),
 		check(
 			'users_group_check',
-			sql`${table.group} in ('guest', 'user', 'moderator', 'manager', 'auditor', 'dev')`
+			sql`${table.group} in ('guest', 'user', 'moderator', 'manager', 'dev')`
 		)
 	]
 );

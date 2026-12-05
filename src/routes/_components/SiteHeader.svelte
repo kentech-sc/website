@@ -18,13 +18,13 @@
 	import { hasCapability } from '$lib/shared/permission.js';
 
 	const user = $derived(page.data.user);
-	const canManageOfferings = $derived(hasCapability(user, 'course.manage'));
-	const canAccessAdmin = $derived(
-		hasCapability(user, 'user.manage') ||
-			hasCapability(user, 'push.send') ||
-			hasCapability(user, 'banner.manage') ||
-			hasCapability(user, 'system.cleanup')
-	);
+	const adminPermissions = $derived({
+		canManageOfferings: hasCapability(user, 'course.manage'),
+		canManageUsers: hasCapability(user, 'user.manage'),
+		canSendPush: hasCapability(user, 'push.send'),
+		canManageBanner: hasCapability(user, 'banner.manage'),
+		canManageEvent: hasCapability(user, 'event.manage')
+	});
 
 	const reducedMotion = new MediaQuery('(prefers-reduced-motion: reduce)', false);
 
@@ -32,8 +32,7 @@
 
 	const navItems = $derived(
 		getMainNavigation({
-			canManageOfferings,
-			canAccessAdmin,
+			adminPermissions,
 			laundryUrl: getLaundryUrl(user),
 			showEvent: isEventMenuVisible(new Date().toISOString())
 		})

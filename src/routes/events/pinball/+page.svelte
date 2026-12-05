@@ -87,7 +87,7 @@
 <section class="page pinball-page">
 	<PageHeader
 		title="강의평가 이벤트"
-		description="강의평가를 하나 쓰면 핀볼을 한 번 굴릴 수 있습니다. 공이 당첨 칸에 들어가면 커피 쿠폰을 드립니다."
+		description="강의평가를 하나 쓰면 응모권 한 장을 받습니다. 도전할 수 있을 때 응모권으로 핀볼을 굴려 커피 쿠폰에 도전하세요."
 	/>
 
 	<EventStatus

@@ -61,6 +61,23 @@ export function canCancelFeedbackSupport(submission: SubmissionEntity, user: Use
 	return ok();
 }
 
+export function canChangeFeedbackReview(
+	submission: SubmissionEntity,
+	user: User,
+	currentStatus: typeof SubmissionStatus.Ongoing | typeof SubmissionStatus.Reviewing
+): RuleResult {
+	if (!hasCapability(user, 'feedback.manage')) {
+		return ruleFail(APP_ERROR.FORBIDDEN, '문의·건의 검토 상태를 변경할 권한이 없습니다.');
+	}
+	if (submission.status !== currentStatus) {
+		return ruleFail(
+			APP_ERROR.INVALID_STATE,
+			'문의·건의 상태가 변경되어 검토 상태를 바꿀 수 없습니다.'
+		);
+	}
+	return ok();
+}
+
 export function canRespondToFeedback(submission: SubmissionEntity, user: User): RuleResult {
 	if (!hasCapability(user, 'feedback.respond')) {
 		return ruleFail(APP_ERROR.FORBIDDEN, '문의·건의에 답변할 권한이 없습니다.');
