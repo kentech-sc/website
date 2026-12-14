@@ -128,6 +128,20 @@ test('코너 표시가 없으면 구분 없이 한 덩어리로 둔다', () => {
 	assert.equal(menus.dinner.sections[0].label, null);
 });
 
+test('코너 구분 없는 메뉴와 후식의 중복은 첫 항목만 남긴다', () => {
+	const { dinner } = parseDiningMenus(
+		body({
+			seoksik_menu_contents: '잡곡밥\n버섯된장국\n 잡곡밥 \n배추김치',
+			seoksik_husik_contents: '요거트\n매실차\n요거트'
+		}),
+		'20261214'
+	);
+
+	assert.deepEqual(dinner.sections, [{ label: null, items: ['잡곡밥', '버섯된장국', '배추김치'] }]);
+	assert.deepEqual(dinner.dessert, ['요거트', '매실차']);
+	assert.equal(formatMeal(dinner), '잡곡밥, 버섯된장국, 배추김치 / 요거트, 매실차');
+});
+
 test('푸시 알림용 한 줄 문자열로 조립한다', () => {
 	const menus = parseDiningMenus(
 		body({

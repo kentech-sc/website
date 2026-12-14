@@ -45,7 +45,7 @@ function toSections(lines: string[]): DiningMeal['sections'] {
 		if (item) (currentCorner ?? common).add(item);
 	}
 
-	if (!currentCorner) return lines.length ? [{ label: null, items: lines }] : [];
+	if (!currentCorner) return common.size ? [{ label: null, items: [...common] }] : [];
 
 	for (const item of cornerA) {
 		if (cornerB.has(item)) common.add(item);
@@ -73,7 +73,7 @@ function toMeal(menuField: string | undefined, dessertField: string | undefined)
 		return { sections: [], dessert: [], note: lines.slice(1).join(' ') || firstLine };
 	}
 
-	return { sections: toSections(lines), dessert: toLines(dessertField), note: null };
+	return { sections: toSections(lines), dessert: [...new Set(toLines(dessertField))], note: null };
 }
 
 export function parseDiningMenus(body: DiningResponseBody, date: string): DiningMenus {
