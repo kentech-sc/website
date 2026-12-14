@@ -127,7 +127,7 @@
 						<h3>{section.label}</h3>
 					{/if}
 					<ul>
-						{#each section.items as item (item)}
+						{#each section.items as item, index (index)}
 							<li>{item}</li>
 						{/each}
 					</ul>
@@ -135,7 +135,7 @@
 				{#if meal.dessert.length}
 					<h3>후식</h3>
 					<ul>
-						{#each meal.dessert as item (item)}
+						{#each meal.dessert as item, index (index)}
 							<li>{item}</li>
 						{/each}
 					</ul>

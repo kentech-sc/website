@@ -15,6 +15,8 @@ export interface DiningResponseBody {
 }
 
 const EMPTY_MEAL: DiningMeal = { sections: [], dessert: [], note: null };
+const CORNER_HEADING =
+	/^(?:([ABＡＢ])\s*코너(?=$|[\s:：-])|\[\s*([ABＡＢ])\s*코너\s*\])\s*[:：-]?\s*/i;
 
 function toLines(value: string | undefined): string[] {
 	if (!value) return [];
@@ -24,29 +26,37 @@ function toLines(value: string | undefined): string[] {
 		.filter((line) => line !== '');
 }
 
-/**
- * 중식은 A/B 코너로 나뉘는 날이 있다. 코너 표시가 없으면 구분 없는 한 덩어리로 둔다.
- *
- * 코너를 나누는 계산은 dining.service 에 있던 parseABCorner 구현을 그대로 옮겼다.
- * 반환만 문자열 대신 구획 목록으로 바꿔 화면에서 코너별로 그릴 수 있게 했다.
- */
+/** 코너 제목이 나오면 그 줄의 첫 메뉴와 다음 제목 전까지의 메뉴를 같은 코너에 담는다. */
 function toSections(lines: string[]): DiningMeal['sections'] {
-	if (!lines.includes('A코너')) {
-		return lines.length ? [{ label: null, items: lines }] : [];
+	const cornerA = new Set<string>();
+	const cornerB = new Set<string>();
+	const common = new Set<string>();
+	let currentCorner: Set<string> | null = null;
+
+	for (const line of lines) {
+		const heading = CORNER_HEADING.exec(line);
+		let item = line;
+		if (heading) {
+			const [, bareCorner, bracketedCorner] = heading;
+			const corner = (bareCorner ?? bracketedCorner).normalize('NFKC').toUpperCase();
+			currentCorner = corner === 'A' ? cornerA : cornerB;
+			item = line.slice(heading[0].length);
+		}
+		if (item) (currentCorner ?? common).add(item);
 	}
 
-	const dishes = [...lines];
-	const cornerA = new Set(dishes.splice(0, dishes.indexOf('B코너')).slice(1));
-	const cornerB = new Set(dishes.splice(dishes.indexOf('B코너'), dishes.length).slice(1));
+	if (!currentCorner) return lines.length ? [{ label: null, items: lines }] : [];
 
-	const onlyA = [...cornerA].filter((item) => !cornerB.has(item)); // a에만 있는 것
-	const onlyB = [...cornerB].filter((item) => !cornerA.has(item)); // b에만 있는 것
-	const overlap = [...cornerA].filter((item) => cornerB.has(item)); // 겹치는 것
+	for (const item of cornerA) {
+		if (cornerB.has(item)) common.add(item);
+	}
+	const onlyA = [...cornerA].filter((item) => !common.has(item));
+	const onlyB = [...cornerB].filter((item) => !common.has(item));
 
 	const sections: DiningMeal['sections'] = [];
 	if (onlyA.length) sections.push({ label: 'A코너', items: onlyA });
 	if (onlyB.length) sections.push({ label: 'B코너', items: onlyB });
-	if (overlap.length) sections.push({ label: '공통', items: overlap });
+	if (common.size) sections.push({ label: '공통', items: [...common] });
 	return sections;
 }
 
@@ -58,8 +68,9 @@ function toMeal(menuField: string | undefined, dessertField: string | undefined)
 	const lines = toLines(menuField);
 	if (lines.length === 0) return EMPTY_MEAL;
 
-	if (lines[0].startsWith('[') && lines[0].endsWith(']')) {
-		return { sections: [], dessert: [], note: lines.slice(1).join(' ') || lines[0] };
+	const firstLine = lines[0];
+	if (firstLine.startsWith('[') && firstLine.endsWith(']') && !CORNER_HEADING.test(firstLine)) {
+		return { sections: [], dessert: [], note: lines.slice(1).join(' ') || firstLine };
 	}
 
 	return { sections: toSections(lines), dessert: toLines(dessertField), note: null };
