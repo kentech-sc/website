@@ -4,7 +4,21 @@
 
 	import type { DiningMenus, DiningSlot } from '$lib/types/dining.type.js';
 
+	import {
+		addDays,
+		fromCompactDayKey,
+		getDayOfMonth,
+		getKstDayKey,
+		getMonthOfDay,
+		getWeekdayIndex,
+		toCompactDayKey
+	} from '$lib/shared/day-key.js';
 	import { getMeal, isEmptyMeal } from '$lib/shared/dining-menu.js';
+	import {
+		getWeekendQuickBreakfast,
+		muffinBreakfast,
+		taiwaneseBreakfast
+	} from '$lib/shared/quick-breakfast.js';
 
 	let { menus: initialMenus }: { menus: DiningMenus | null } = $props();
 
@@ -12,6 +26,22 @@
 		{ id: 'breakfast', label: '조식' },
 		{ id: 'lunch', label: '중식' },
 		{ id: 'dinner', label: '석식' }
+	];
+
+	const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+	// 일요일부터 토요일 순서로, 두 주간 메뉴판에서 반복된 흰색 칸과 주말 미운영만 담는다.
+	const quickMealsByWeekday: ReadonlyArray<Partial<Record<DiningSlot, string | string[]>>> = [
+		{ breakfast: taiwaneseBreakfast, lunch: '미운영', dinner: '미운영' },
+		{
+			breakfast: taiwaneseBreakfast,
+			lunch: '또띠아 오리훈제 샐러드',
+			dinner: '코울슬로 등심돈까스 샐러드'
+		},
+		{ breakfast: ['페퍼로니 치아바타', '주스'], lunch: '치킨텐더 샐러드' },
+		{ breakfast: muffinBreakfast, dinner: '또띠아 오리훈제 샐러드' },
+		{ breakfast: taiwaneseBreakfast, lunch: '타코샐러드' },
+		{ lunch: '코울슬로 등심돈까스 샐러드', dinner: '닭안심페퍼 샐러드' },
+		{ breakfast: muffinBreakfast, lunch: '미운영', dinner: '미운영' }
 	];
 
 	/** 지금 시각 기준으로 다음 끼니를 기본으로 연다. */
@@ -29,34 +59,24 @@
 	let loading = $state(false);
 	let errorMessage = $state<string | null>(null);
 
+	const today = getKstDayKey();
+	const day = $derived(menus ? fromCompactDayKey(menus.date) : today);
+	const weekday = $derived(getWeekdayIndex(day));
+	const dateLabel = $derived(
+		`${getMonthOfDay(day)}월 ${getDayOfMonth(day)}일 (${weekdays[weekday]})`
+	);
 	const meal = $derived(menus ? getMeal(menus, selectedSlot) : null);
-	const dateLabel = $derived(menus ? toDateLabel(menus.date) : '');
-
-	function toDateLabel(date: string): string {
-		const year = Number(date.slice(0, 4));
-		const month = Number(date.slice(4, 6));
-		const day = Number(date.slice(6, 8));
-		const weekday = ['일', '월', '화', '수', '목', '금', '토'][
-			new Date(year, month - 1, day).getDay()
-		];
-		return `${month}월 ${day}일 (${weekday})`;
-	}
-
-	function shiftDate(date: string, days: number): string {
-		const shifted = new Date(
-			Number(date.slice(0, 4)),
-			Number(date.slice(4, 6)) - 1,
-			Number(date.slice(6, 8)) + days
-		);
-		const month = `${shifted.getMonth() + 1}`.padStart(2, '0');
-		const day = `${shifted.getDate()}`.padStart(2, '0');
-		return `${shifted.getFullYear()}${month}${day}`;
-	}
+	const quickMeal = $derived(
+		quickMealsByWeekday[weekday]?.[selectedSlot] ?? '식당 메뉴판을 확인해 주세요.'
+	);
+	const quickBreakfastOnly = $derived(
+		selectedSlot === 'breakfast' && getWeekendQuickBreakfast(weekday, meal?.note)
+	);
 
 	async function moveDate(days: number) {
 		if (!menus || loading) return;
 
-		const nextDate = shiftDate(menus.date, days);
+		const nextDate = toCompactDayKey(addDays(day, days));
 		loading = true;
 		errorMessage = null;
 
@@ -96,57 +116,69 @@
 					<ChevronRight size="1rem" />
 				</button>
 			</span>
+		{:else}
+			<span class="date">{dateLabel}</span>
 		{/if}
 	</h2>
 
-	{#if menus}
-		<div class="slot-tabs" role="tablist" aria-label="식사 시간">
-			{#each slots as slot (slot.id)}
-				<button
-					type="button"
-					role="tab"
-					aria-selected={selectedSlot === slot.id}
-					class:selected={selectedSlot === slot.id}
-					onclick={() => (selectedSlot = slot.id)}>{slot.label}</button
-				>
-			{/each}
-		</div>
+	<div class="slot-tabs" role="tablist" aria-label="식사 시간">
+		{#each slots as slot (slot.id)}
+			<button
+				type="button"
+				role="tab"
+				aria-selected={selectedSlot === slot.id}
+				class:selected={selectedSlot === slot.id}
+				onclick={() => (selectedSlot = slot.id)}>{slot.label}</button
+			>
+		{/each}
+	</div>
 
-		<div class="menu">
-			{#if errorMessage}
-				<p class="notice">{errorMessage}</p>
-			{:else if loading}
-				<p class="notice">불러오는 중…</p>
-			{:else if !meal || isEmptyMeal(meal)}
-				<p class="notice">등록된 메뉴가 없습니다.</p>
-			{:else if meal.note}
-				<p class="notice">{meal.note}</p>
-			{:else}
-				{#each meal.sections as section (section.label ?? 'all')}
-					{#if section.label}
-						<h3>{section.label}</h3>
-					{/if}
-					<ul>
-						{#each section.items as item (item)}
-							<li>{item}</li>
-						{/each}
-					</ul>
-				{/each}
-				{#if meal.dessert.length}
-					<h3>후식</h3>
-					<ul>
-						{#each meal.dessert as item (item)}
-							<li>{item}</li>
-						{/each}
-					</ul>
-				{/if}
-			{/if}
-		</div>
-	{:else}
-		<div class="menu">
+	<div class="menu">
+		{#if !menus}
 			<p class="notice">학식 정보를 불러오지 못했습니다.</p>
-		</div>
-	{/if}
+		{:else if errorMessage}
+			<p class="notice">{errorMessage}</p>
+		{:else if loading}
+			<p class="notice">불러오는 중…</p>
+		{:else if !meal || isEmptyMeal(meal)}
+			<p class="notice">등록된 메뉴가 없습니다.</p>
+		{:else if meal.note}
+			{#if !quickBreakfastOnly}
+				<p class="notice">{meal.note}</p>
+			{/if}
+		{:else}
+			{#each meal.sections as section (section.label ?? 'all')}
+				{#if section.label}
+					<h3>{section.label}</h3>
+				{/if}
+				<ul>
+					{#each section.items as item, index (index)}
+						<li>{item}</li>
+					{/each}
+				</ul>
+			{/each}
+			{#if meal.dessert.length}
+				<h3>후식</h3>
+				<ul>
+					{#each meal.dessert as item, index (index)}
+						<li>{item}</li>
+					{/each}
+				</ul>
+			{/if}
+		{/if}
+		{#if !meal?.note || quickBreakfastOnly}
+			<h3>간편식</h3>
+			{#if typeof quickMeal === 'string'}
+				<p class="menu-item">{quickMeal}</p>
+			{:else}
+				<ul>
+					{#each quickMeal as item (item)}
+						<li>{item}</li>
+					{/each}
+				</ul>
+			{/if}
+		{/if}
+	</div>
 </section>
 
 <style lang="scss">
@@ -245,7 +277,12 @@
 		list-style: none;
 	}
 
-	li {
+	.menu-item {
+		margin: 0;
+	}
+
+	li,
+	.menu-item {
 		position: relative;
 		// 불릿 자리를 글자 영역에서 미리 빼둬야 불릿에 닿기 전에 줄이 바뀐다.
 		padding-left: 0.7rem;
