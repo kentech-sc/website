@@ -20,19 +20,26 @@ KENTECH 학생회 웹사이트 저장소입니다. 내부 개발자 기준으로
   - `/academic/timetable`
   - `/academic/reviews`
   - `/academic/reviews/[reviewId]`
-  - `/academic/offerings` (관리자)
+  - `/admin/offerings`: 개설 강의 관리 권한자의 엑셀 가져오기
 - 검색
   - `/search`
 - 미니게임
-  - `/games`: 순발력(5회 평균), 절대색감(30초), 분리수거(30초), 종목별 주간·역대 랭킹
+  - `/games`: 순발력(5회 평균), 절대색감(30초), 절대음감(30초), 분리수거(30초), 종목별 주간·역대 랭킹
   - `/life/meetups`: 후보 날짜나 요일에서 가능한 시간을 모으는 일정 조율. 로그인 사용자만 쓰고 링크로 공유
   - 로그인한 사용자의 순위는 서버에서 검증한 라운드로 집계하며, 연습 모드에서는 기록을 저장하지 않음
+  - 순발력은 버튼을 누른 시점까지 브라우저에서 측정하고, 서버에서 신호와 왕복 지연을 이용해 시간 범위를 검증함 (측정값의 조작은 완전히 방지할 수 없음)
   - 순위표에서 프로필에 등록한 하우스를 닉네임 앞에 표시
-  - 주간 집계는 월요일 00:00 KST 기준이며, 동점은 공동 순위로 표시
-  - 배포 환경에서 `npm run db:migrate`로 `0022_minigames`까지 적용
+  - 주간 집계는 월요일 00:00 KST 기준이며, 동점은 공동 순위로 표시하고 먼저 기록한 사용자를 위에 표시
+  - 미니게임 테이블은 `0022_minigames`에서 만들고, 절대음감 기록은 `0026_pitch_game`에서 활성화한다
+- 행사
+  - **배포 순서**: 이 기능을 배포하기 전에 `npm run db:migrate`로 `0024_events`까지 먼저 적용한다. 강의평가 작성이 응모권을 발급하며 `app.events`를 조회하므로, 테이블이 없으면 강의평가 작성 자체가 실패한다
+  - `/events/pinball`: 강의평가 이벤트 핀볼 즉석 추첨. 강의평가 1건에 응모권 1장, 도전 결과는 서버가 정하고 그 결과의 시드로 공을 굴려 보여 줌(결정적 물리, `src/lib/shared/pinball`)
+  - 응모권 적립 기간은 2026-12-01 00:00 ~ 2026-12-08 18:00 KST. 20명이 당첨되면 도전은 조기 종료되지만, 당첨 여부와 관계없이 기간 내 새 강의평가의 응모권은 적립됨
+  - `/admin/events`: 당첨자·응모권 관리(수령 체크, 당첨 취소, 응모권 무효, 응모 제한). dev 관리자만 접근
+  - 시드 목록은 `npm run pinball:seeds`로 만든다. 물리를 바꾸면 `PINBALL_ENGINE_VERSION`을 올린 뒤 다시 만든다
 - 프로필 및 운영 관리
   - `/profile`
-- `/life/meetups` (로그인 후 공유 링크로 돌아오도록 `redirectTo`를 붙입니다)
+- `/life/meetups` (로그인 필요, 로그인 후 공유 링크로 돌아옴)
   - `/admin`
 - 로그인
   - `/signin`
@@ -93,6 +100,8 @@ npm install
 ```powershell
 npm run db:migrate
 ```
+
+현재 마이그레이션은 `0026_pitch_game`까지 있습니다. 배포할 때는 코드를 올리기 전에 마이그레이션을 먼저 적용합니다.
 
 4. 개발 서버 실행
 
@@ -176,21 +185,23 @@ Google 로그인을 사용하되 `@kentech.ac.kr` Workspace 계정만 허용합�
   - 게시글/댓글 관리, 공지/회칙 게시판 작성, 전체 푸시 발송 권한이 추가됩니다.
 - `manager`
   - 강의평가 관리, 청원 관리/응답, 강의/교수 관리, 사용자 관리 권한이 추가됩니다.
-- `auditor`
-  - 사이트에서는 일반 사용자 기능을 사용합니다. 제보 접수·관리는 외부 Google Form에서 진행합니다.
 - `dev`
   - 개발 운영용 권한 그룹으로, 게시판/댓글 관리와 강의/교수/사용자 관리, orphan 파일 정리 권한을 가집니다.
 
 ### 로그인 필요 경로
 
-코드 기준으로 아래 경로는 비로그인 사용자가 접근하면 `/signin`으로 리다이렉트됩니다.
+아래 경로는 비로그인 사용자가 접근하면 `/signin?redirectTo=<경로+쿼리스트링>`으로 리다이렉트되고, 로그인 후 원래 주소로 돌아옵니다. 목록은 `src/lib/shared/auth-redirect.ts`의 `LOGIN_REQUIRED_PATHS` 하나로 관리합니다.
 
 - `/channel/petitions`
 - `/channel/feedback/new`
 - `/academic`
+- `/admin`
 - `/profile`
+- `/life/meetups`, `/events`
 - `/boards/free/new`, `/boards/notice/new`, `/bylaws/new`
 - `/boards/free/[postId]/edit`, `/boards/notice/[postId]/edit`, `/bylaws/[postId]/edit`
+
+`redirectTo`는 같은 사이트 경로만 받습니다(외부 주소, `/signin` 자신은 무시). 이미 로그인한 상태로 `/signin?redirectTo=...`에 오면 그 경로로 바로 보냅니다.
 
 목록/상세 조회는 일부 게스트 접근이 가능하지만, 작성·수정·운영 액션은 서버 권한 체크를 통과해야 합니다.
 
@@ -216,8 +227,6 @@ Google 로그인을 사용하되 `@kentech.ac.kr` Workspace 계정만 허용합�
   - 사용자별 글·댓글 작성 및 업로드 준비 요청의 쿨다운 상태를 저장합니다.
 - `activity_logs`
   - 콘텐츠 생성/수정/삭제 감사 로그를 저장합니다.
-- `audit_reports` (이전 제보 데이터 보존용. 신규 접수·관리는 외부 Google Form 사용)
-  - 감사원에만 공개되는 제보의 제목·내용·처리 상태만 저장하며 작성자 식별자는 저장하지 않습니다.
 - `point_states`
   - 사용자별 일일 포인트 적립 한도 상태를 저장합니다.
 

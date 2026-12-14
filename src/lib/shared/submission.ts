@@ -31,6 +31,6 @@ export function getSubmissionStatusLabel(
 	kind: SubmissionKindType,
 	status: SubmissionStatus
 ): string {
-	if (kind !== SubmissionKind.Petition && status === 'ongoing') return '접수';
+	if (kind !== SubmissionKind.Petition && status === 'ongoing') return '접수 완료';
 	return SUBMISSION_STATUS_LABELS[status];
 }

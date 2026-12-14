@@ -44,8 +44,12 @@
 			{#if item.kind === SubmissionKind.Petition}
 				<span class="answer-status">동의 {item.supportCount}</span>
 			{:else}
-				<span class:answered={item.status === 'answered'} class="answer-status">
-					{item.status === 'answered' ? '답변 완료' : '답변 대기'}
+				<span
+					class:answered={item.status === 'answered'}
+					class:reviewing={item.status === 'reviewing'}
+					class="answer-status"
+				>
+					{getSubmissionStatusLabel(item.kind, item.status)}
 				</span>
 			{/if}
 		{:else}
@@ -133,6 +137,11 @@
 			&.answered {
 				background: var(--success-bg);
 				color: var(--success-text);
+			}
+
+			&.reviewing {
+				background: var(--warn-bg);
+				color: var(--warn-text);
 			}
 		}
 	}

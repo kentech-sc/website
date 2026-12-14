@@ -12,25 +12,30 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import favicon from '$assets/top_logo_white.png';
+	import { isEventMenuVisible } from '$lib/shared/event.js';
 	import { getLaundryUrl } from '$lib/shared/laundry.js';
 	import { getMainNavigation, type NavigationLink } from '$lib/shared/navigation.js';
 	import { hasCapability } from '$lib/shared/permission.js';
 
 	const user = $derived(page.data.user);
-	const canManageOfferings = $derived(hasCapability(user, 'course.manage'));
-	const canAccessAdmin = $derived(
-		hasCapability(user, 'user.manage') ||
-			hasCapability(user, 'push.send') ||
-			hasCapability(user, 'banner.manage') ||
-			hasCapability(user, 'system.cleanup')
-	);
+	const adminPermissions = $derived({
+		canManageOfferings: hasCapability(user, 'course.manage'),
+		canManageUsers: hasCapability(user, 'user.manage'),
+		canSendPush: hasCapability(user, 'push.send'),
+		canManageBanner: hasCapability(user, 'banner.manage'),
+		canManageEvent: hasCapability(user, 'event.manage')
+	});
 
 	const reducedMotion = new MediaQuery('(prefers-reduced-motion: reduce)', false);
 
 	let isDrawerOpen = $state(false);
 
 	const navItems = $derived(
-		getMainNavigation({ canManageOfferings, canAccessAdmin, laundryUrl: getLaundryUrl(user) })
+		getMainNavigation({
+			adminPermissions,
+			laundryUrl: getLaundryUrl(user),
+			showEvent: isEventMenuVisible(new Date().toISOString())
+		})
 	);
 
 	function isActive(href: string) {

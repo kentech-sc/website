@@ -1,10 +1,9 @@
-import type { CourseId } from '$lib/types/course.type.js';
 import type { Page } from '$lib/types/general.type.js';
-import type { ProfessorId } from '$lib/types/professor.type.js';
 import type {
 	ReviewCreate,
 	ReviewEntity,
 	ReviewId,
+	ReviewListFilters,
 	ReviewPreview,
 	ReviewUpdate
 } from '$lib/types/review.type.js';
@@ -46,12 +45,11 @@ export async function getReviewById(reviewId: ReviewId): Promise<ReviewEntity> {
 export async function getReviewPage(
 	limit = 10,
 	skip = 0,
-	professorId?: ProfessorId,
-	courseId?: CourseId
+	filters: ReviewListFilters = {}
 ): Promise<Page<ReviewEntity>> {
 	const [result, totalCount] = await Promise.all([
-		ReviewRepository.findRecentReviews(limit, skip, professorId, courseId),
-		ReviewRepository.countReviews(professorId, courseId)
+		ReviewRepository.findRecentReviews(limit, skip, filters),
+		ReviewRepository.countReviews(filters)
 	]);
 	return createPage<ReviewEntity>(result, totalCount, limit, skip);
 }

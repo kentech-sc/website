@@ -20,6 +20,7 @@
 	import { resolve } from '$app/paths';
 	import { GAME_INFO } from '$lib/shared/games.js';
 	import {
+		getRecyclingAnswer,
 		gradeRecyclingChoice,
 		pickRecyclingItem,
 		RECYCLING_BINS,
@@ -73,6 +74,10 @@
 		subcategory?: string;
 	}>();
 	let interruption = $state('');
+	/** Answer to the item left on screen when time ran out. */
+	let missed = $state<{ name: string; label: string }>();
+	/** Waiting for the server to reveal the last answer; saving starts right after. */
+	let revealing = $state(false);
 	let saved = $state<{ tone: 'info' | 'success' | 'error' | 'warn'; title: string }>();
 	let heading = $state<HTMLHeadingElement>();
 	let resultHeading = $state<HTMLHeadingElement>();
@@ -123,10 +128,33 @@
 		}
 	}
 
+	async function revealThenSave() {
+		const currentRun = runId;
+		if (!currentRun) {
+			missed = { name, label: getRecyclingAnswer(RECYCLING_ITEMS[item]).label };
+			return;
+		}
+		revealing = true;
+		try {
+			// The server stops the run before answering, so this must come before saving.
+			const { answer }: { answer: { name: string; label: string } | null } = await postGame({
+				action: 'reveal',
+				runId: currentRun
+			});
+			if (!destroyed && runId === currentRun && answer) missed = answer;
+		} catch {
+			// The answer is a courtesy; saving the score matters more.
+		} finally {
+			revealing = false;
+		}
+		if (!destroyed && runId === currentRun && score > 0) void save();
+	}
+
 	function finish() {
 		cancelAnimationFrame(frame);
 		phase = 'done';
-		if (runId && score > 0) void save();
+		if (rounds < RECYCLING_MAX_ROUNDS) void revealThenSave();
+		else if (runId && score > 0) void save();
 		void tick().then(() => resultHeading?.focus({ preventScroll: true }));
 	}
 
@@ -138,7 +166,7 @@
 	}
 
 	async function start() {
-		if (phase === 'loading' || phase === 'playing' || saved?.tone === 'info') return;
+		if (phase === 'loading' || phase === 'playing' || revealing || saved?.tone === 'info') return;
 		phase = 'loading';
 		runId = null;
 		item = -1;
@@ -146,6 +174,7 @@
 		pending = false;
 		score = 0;
 		feedback = undefined;
+		missed = undefined;
 		saved = undefined;
 		remaining = RECYCLING_DURATION_MS;
 
@@ -302,6 +331,9 @@
 		<div class="recycling-result">
 			{#if phase === 'done'}
 				<h3 bind:this={resultHeading} tabindex="-1">결과 <strong>{score}점</strong></h3>
+				{#if missed}<p class="personal-best">
+						마지막 문제 {missed.name} → <strong>{missed.label}</strong>
+					</p>{/if}
 				{#if personalScore !== null}<p class="personal-best">내 최고 기록 {personalScore}점</p>{/if}
 				{#if saved}
 					{#snippet retry()}
@@ -319,10 +351,16 @@
 				<GameFeedback tone="warn" title={interruption} />
 			{/if}
 			<div class="result-actions">
-				<button class="ui-button is-secondary" onclick={reset} disabled={saved?.tone === 'info'}
-					>돌아가기</button
+				<button
+					class="ui-button is-secondary"
+					onclick={reset}
+					disabled={revealing || saved?.tone === 'info'}>돌아가기</button
 				>
-				<button class="ui-button is-primary" onclick={start} disabled={saved?.tone === 'info'}>
+				<button
+					class="ui-button is-primary"
+					onclick={start}
+					disabled={revealing || saved?.tone === 'info'}
+				>
 					<RotateCcw size="0.9rem" aria-hidden="true" />다시 도전
 				</button>
 			</div>
@@ -447,9 +485,7 @@
 		{/if}
 		<div class="recycling-controls">
 			{#if phase === 'playing'}
-				<button class="ui-button is-compact cancel-game" onclick={() => stop('이번 기록 미등록')}
-					>중단</button
-				>
+				<button class="ui-button cancel-game" onclick={() => stop('이번 기록 미등록')}>중단</button>
 			{:else}
 				{#if canRank}
 					<label class="practice-option"

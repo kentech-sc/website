@@ -1,10 +1,9 @@
 import type { ActivityLogCreate } from '$lib/types/activity-log.type.js';
-import type { CourseId } from '$lib/types/course.type.js';
 import type { Page } from '$lib/types/general.type.js';
-import type { ProfessorId } from '$lib/types/professor.type.js';
 import type {
 	ReviewCreate,
 	ReviewId,
+	ReviewListFilters,
 	ReviewUpdate,
 	Review,
 	ReviewEntity
@@ -16,6 +15,7 @@ import * as ReviewRepository from '$lib/repositories/review.repository.js';
 import { transaction } from '$lib/server/db.js';
 import * as ActivityLogService from '$lib/services/activity-log.service.js';
 import * as CourseService from '$lib/services/course.service.js';
+import * as EventService from '$lib/services/event.service.js';
 import * as PointService from '$lib/services/point.service.js';
 import * as ProfessorService from '$lib/services/professor.service.js';
 import * as ReviewService from '$lib/services/review.service.js';
@@ -64,15 +64,10 @@ export async function getReviewFormOptions(user: User) {
 	};
 }
 
-export async function getReviewPage(
-	page: number,
-	user: User,
-	courseId?: CourseId,
-	professorId?: ProfessorId
-) {
+export async function getReviewPage(page: number, user: User, filters: ReviewListFilters) {
 	const limit = 10;
 	const skip = (page - 1) * limit;
-	const reviewPage = await ReviewService.getReviewPage(limit, skip, professorId, courseId);
+	const reviewPage = await ReviewService.getReviewPage(limit, skip, filters);
 	reviewPage.items = await fillReviews(reviewPage.items);
 
 	return {
@@ -111,7 +106,8 @@ export async function createReview(reviewCreate: ReviewCreate, user: User) {
 		};
 		await ActivityLogService.create(activityLog);
 		await PointService.awardReviewCreate(user.id, review.id);
-		return review;
+		const ticket = await EventService.issueReviewTicket(user.id, review, new Date().toISOString());
+		return { review, ticketIssued: ticket !== null };
 	});
 }
 
@@ -148,6 +144,22 @@ export async function deleteReview(reviewId: ReviewId, user: User) {
 			afterSnapshot: null
 		};
 		await ActivityLogService.create(activityLog);
+		// 평가를 지우면 그 평가로 받은 안 쓴 응모권도 쓸 수 없게 한다.
+		const voidedTickets = await EventService.voidTicketsOfDeletedReview(review, user.id);
+		if (voidedTickets.length > 0) {
+			await ActivityLogService.createMany(
+				voidedTickets.map((ticket): ActivityLogCreate => ({
+					actorId: user.id,
+					action: 'edit',
+					targetType: 'event-ticket',
+					targetId: ticket.id,
+					cause: 'direct',
+					// 조건부 UPDATE가 무효 필드가 비어 있던 응모권만 바꿨으므로 이전 값은 비어 있다.
+					beforeSnapshot: { ...ticket, voidedAt: null, voidedBy: null, voidReason: null },
+					afterSnapshot: ticket
+				}))
+			);
+		}
 		return review;
 	});
 }

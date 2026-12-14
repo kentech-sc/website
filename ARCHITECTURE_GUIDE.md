@@ -160,7 +160,7 @@
 
 ## 7. 권한 모델
 
-- `UserGroup`은 `guest`, `user`, `moderator`, `manager`, `dev`, `auditor`를 둔다.
+- `UserGroup`은 `guest`, `user`, `moderator`, `manager`, `dev`를 둔다.
 - 권한 모델은 `RBAC + capability + resource rule`로 둔다.
 - RBAC:
   - 사용자에게 역할을 부여한다.
@@ -326,4 +326,3 @@
 
 - 익명 제보는 `src/lib/shared/navigation.ts`의 외부 Google Form 링크로 제공한다. 내부 접수·조회·처리 라우트와 전용 service/repository는 사용하지 않는다.
 - `SiteHeader`는 외부 링크에 아이콘과 접근 가능한 외부 사이트 안내를 표시한다.
-- 기존 제보 테이블은 데이터 보존을 위해 남아 있다. 내부 기능 제거만으로 테이블 삭제 마이그레이션을 만들지 않는다.

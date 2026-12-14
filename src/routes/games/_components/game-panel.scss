@@ -66,6 +66,29 @@
 	filter: none;
 	cursor: default;
 }
+.answer-board {
+	display: grid;
+	justify-items: center;
+	gap: 0.4rem;
+	margin: 0;
+}
+.answer-tiles {
+	display: grid;
+	gap: 0.2rem;
+	aspect-ratio: 1;
+	width: 7rem;
+}
+.answer-tiles span {
+	border-radius: 0.3rem;
+}
+.answer-tiles .is-answer {
+	outline: 2px solid var(--text);
+	outline-offset: 1px;
+}
+.answer-board figcaption {
+	color: var(--gray-text);
+	font-size: 0.8rem;
+}
 .eyebrow {
 	color: var(--secondary);
 	font-size: 0.8rem;

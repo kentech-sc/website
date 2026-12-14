@@ -102,20 +102,19 @@ export async function findGameLeaderboard(
 	week: string | null,
 	userId: string
 ): Promise<GameLeaderboard> {
-	const aggregate = game === 'reaction' ? sql`min(r.score)` : sql`max(r.score)`;
 	const direction = game === 'reaction' ? sql`asc` : sql`desc`;
 	const result = await getDatabase().execute(sql`
 		with personal_bests as (
-			select r.user_id as "userId", u.nickname, u.house,
-				${aggregate}::integer as score
+			select distinct on (r.user_id) r.user_id as "userId", u.nickname, u.house,
+				r.score, r.achieved_at
 			from ${gameRecords} r join ${users} u on u.id = r.user_id
 			where r.game = ${game} and u.deleted_at is null
 				${week ? sql`and r.week = ${week}::date` : sql``}
-			group by r.user_id, u.nickname, u.house
+			order by r.user_id, r.score ${direction}, r.achieved_at asc
 		), ranked as (
 			select *, rank() over (order by score ${direction})::integer as rank,
 				count(*) over ()::integer as participants,
-				row_number() over (order by score ${direction}, "userId") as position
+				row_number() over (order by score ${direction}, achieved_at asc, "userId") as position
 			from personal_bests
 		)
 		select "userId", nickname, house, score, rank, participants from ranked

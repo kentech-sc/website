@@ -22,12 +22,7 @@
 	};
 </script>
 
-<form
-	method="POST"
-	action="?/importOfferings"
-	enctype="multipart/form-data"
-	class="module import-form"
->
+<form method="POST" action="?/importOfferings" enctype="multipart/form-data" class="import-form">
 	<label class="file-drop">
 		<span class="file-icon"><FileSpreadsheet size="1.45rem" /></span>
 		<span class="file-copy">
@@ -54,7 +49,7 @@
 		<header class="section-heading">
 			<Calendar size="1rem" />
 			<div>
-				<h2>적용 학기</h2>
+				<h3>적용 학기</h3>
 				<p>파일명에서 자동으로 찾았지만, 적용 전에 꼭 확인하세요.</p>
 			</div>
 		</header>
@@ -166,12 +161,12 @@
 		color: var(--secondary);
 	}
 
-	.section-heading h2,
+	.section-heading h3,
 	.section-heading p {
 		margin: 0;
 	}
 
-	.section-heading h2 {
+	.section-heading h3 {
 		font-size: 0.9rem;
 	}
 

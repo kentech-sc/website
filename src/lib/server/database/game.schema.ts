@@ -25,7 +25,10 @@ export const gameSessions = appSchema.table(
 	},
 	(table) => [
 		unique('game_sessions_user_game_unique').on(table.userId, table.game),
-		check('game_sessions_game_check', sql`${table.game} in ('reaction', 'color', 'recycling')`)
+		check(
+			'game_sessions_game_check',
+			sql`${table.game} in ('reaction', 'color', 'recycling', 'pitch')`
+		)
 	]
 );
 
@@ -46,10 +49,13 @@ export const gameRecords = appSchema.table(
 	(table) => [
 		unique('game_records_user_game_week_unique').on(table.userId, table.game, table.week),
 		index('game_records_game_week_score_idx').on(table.game, table.week, table.score),
-		check('game_records_game_check', sql`${table.game} in ('reaction', 'color', 'recycling')`),
+		check(
+			'game_records_game_check',
+			sql`${table.game} in ('reaction', 'color', 'recycling', 'pitch')`
+		),
 		check(
 			'game_records_score_check',
-			sql`(${table.game} = 'reaction' and ${table.score} between 0 and 2000) or (${table.game} in ('color', 'recycling') and ${table.score} between 1 and 200)`
+			sql`(${table.game} = 'reaction' and ${table.score} between 0 and 2000) or (${table.game} in ('color', 'recycling', 'pitch') and ${table.score} between 1 and 200)`
 		)
 	]
 );

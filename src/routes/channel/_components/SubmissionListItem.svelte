@@ -21,14 +21,14 @@
 			: resolve('/channel/feedback/[submissionId]', { submissionId: submission.id })
 	);
 	const supportLabel = $derived(submission.kind === SubmissionKind.Petition ? '동의' : '공감');
-	const answerStatusLabel = $derived(submission.status === 'answered' ? '답변 완료' : '답변 대기');
+	const statusLabel = $derived(getSubmissionStatusLabel(submission.kind, submission.status));
 </script>
 
 <a {href} class="content-list-item">
 	<header>
 		{#if submission.kind === SubmissionKind.Petition}
 			<span class="status" style:color={SUBMISSION_STATUS_COLORS[submission.status]}>
-				[{getSubmissionStatusLabel(submission.kind, submission.status)}]
+				[{statusLabel}]
 			</span>
 		{:else if submission.category}
 			<span class="category">[{SUBMISSION_CATEGORY_LABELS[submission.category]}]</span>
@@ -36,8 +36,12 @@
 		<strong>{submission.title}</strong>
 		<FileAttachmentIcons hasImage={attachment?.hasImage} hasFile={attachment?.hasFile} />
 		{#if submission.kind !== SubmissionKind.Petition}
-			<span class:answered={submission.status === 'answered'} class="answer-status only-pc">
-				{answerStatusLabel}
+			<span
+				class:answered={submission.status === 'answered'}
+				class:reviewing={submission.status === 'reviewing'}
+				class="answer-status only-pc"
+			>
+				{statusLabel}
 			</span>
 		{/if}
 	</header>
@@ -46,8 +50,12 @@
 			{submission.authorName}
 			{#if submission.kind !== SubmissionKind.Petition}
 				<span class="only-mobile"> · </span>
-				<span class:answered={submission.status === 'answered'} class="answer-status only-mobile">
-					{answerStatusLabel}
+				<span
+					class:answered={submission.status === 'answered'}
+					class:reviewing={submission.status === 'reviewing'}
+					class="answer-status only-mobile"
+				>
+					{statusLabel}
 				</span>
 			{/if}
 			· 조회 {submission.viewCount} · {supportLabel}
@@ -82,6 +90,11 @@
 		&.answered {
 			background: var(--success-bg);
 			color: var(--success-text);
+		}
+
+		&.reviewing {
+			background: var(--warn-bg);
+			color: var(--warn-text);
 		}
 	}
 </style>

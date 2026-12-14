@@ -1,9 +1,15 @@
 import type { OfferingId } from './academic.type.js';
 import type { CourseId } from './course.type.js';
-import type { Professor } from './professor.type.js';
+import type { Professor, ProfessorId } from './professor.type.js';
 import type { UserId } from './user.type.js';
 
 export type ReviewId = string;
+
+export interface ReviewListFilters {
+	courseId?: CourseId;
+	professorId?: ProfessorId;
+	query?: string;
+}
 
 export interface ReviewScore {
 	assignment: number;

@@ -9,6 +9,16 @@ function readSubmissionId(formData: FormData): SubmissionId {
 	return (formData.get('submission-id') ?? '').toString();
 }
 
+function setReviewAction(reviewing: boolean) {
+	return withActionErrorHandling(async ({ params, locals }) => {
+		const { submissionId } = params;
+		if (!submissionId) return fail(400, { message: '문의·건의 ID가 필요합니다.' });
+		return {
+			submission: await FeedbackUsecase.setFeedbackReview(submissionId, locals.user, reviewing)
+		};
+	});
+}
+
 export const load = withLoadErrorHandling(async ({ params, request, locals }) => {
 	const submissionId = params.submissionId;
 	if (!submissionId) throw new Error('문의·건의 ID가 필요합니다.');
@@ -34,6 +44,8 @@ export const actions = {
 		const submissionId = readSubmissionId(await request.formData());
 		return { submission: await FeedbackUsecase.cancelFeedbackSupport(submissionId, locals.user) };
 	}),
+	startReview: setReviewAction(true),
+	cancelReview: setReviewAction(false),
 	respond: withActionErrorHandling(async ({ request, locals }) => {
 		const formData = await request.formData();
 		const submissionId = readSubmissionId(formData);

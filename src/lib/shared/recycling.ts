@@ -156,6 +156,22 @@ export function gradeRecyclingChoice(
 	return { correctBin, scoreDelta } as const;
 }
 
+/** The bin to pick for an item on the game board, with the label to show as its answer. */
+export function getRecyclingAnswer([, expected, subcategory]: RecyclingItem): {
+	bin: RecyclingBin;
+	label: string;
+} {
+	// Paper cartons, clear PET and styrofoam are answered with 'other' on the board.
+	const bin: RecyclingBin =
+		expected === 'carton' || expected === 'clearPet' || expected === 'styrofoam'
+			? 'other'
+			: expected;
+	const label =
+		(bin === 'other' && subcategory) ||
+		RECYCLING_BINS.find((candidate) => candidate.id === bin)!.label;
+	return { bin, label };
+}
+
 export function pickRecyclingItem(previous: number, random = Math.random): number {
 	if (previous < 0) return Math.floor(random() * RECYCLING_ITEMS.length);
 	const index = Math.floor(random() * (RECYCLING_ITEMS.length - 1));

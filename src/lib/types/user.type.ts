@@ -3,8 +3,7 @@ export const UserGroup = {
 	User: 'user',
 	Dev: 'dev',
 	Moderator: 'moderator',
-	Manager: 'manager',
-	Auditor: 'auditor'
+	Manager: 'manager'
 } as const;
 
 export type UserGroup = (typeof UserGroup)[keyof typeof UserGroup];

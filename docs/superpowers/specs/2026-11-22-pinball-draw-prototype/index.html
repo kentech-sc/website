@@ -1,0 +1,924 @@
+﻿<!doctype html>
+<html lang="ko">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>강의평가 핀볼 추첨 (시제품)</title>
+		<style>
+			@font-face {
+				font-weight: 100 900;
+				src: url('../../../../static/fonts/PretendardVariable.woff2') format('woff2-variations');
+				font-family: 'Pretendard';
+				font-display: swap;
+			}
+			/* 사이트 src/style/color.scss 의 토큰을 그대로 옮겼다. */
+			:root {
+				--white: oklch(1 0 0);
+				--text: oklch(0 0 0);
+				--gray: oklch(0.6 0 0);
+				--gray-text: var(--gray);
+				--gray-border: oklch(0.85 0 0);
+				--gray-bg: oklch(0.98 0 0);
+				--gray-hover: oklch(0.93 0 0);
+				--primary: oklch(0.74 0.14 228.94);
+				--primary-bg: oklch(0.99 0.07 228.94);
+				--secondary: oklch(0.57 0.15 246.9);
+				--secondary-bg: oklch(0.92 0.03 246.9);
+				--secondary-strong-hover: oklch(0.49 0.15 246.9);
+				--tertiary: oklch(0.32 0.11 256.8);
+
+				/* 보드 전용 역할 토큰 */
+				--board-bg: var(--white);
+				--board-wall: var(--tertiary);
+				--board-peg: oklch(0.72 0 0);
+				--board-paddle: var(--secondary);
+				--board-bumper: var(--primary);
+				--ball-fill: var(--white);
+				--ball-line: oklch(0.55 0 0);
+				--ball-mine: var(--secondary);
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				background: var(--gray-bg);
+				color: var(--text);
+				font:
+					15px/1.5 'Pretendard',
+					sans-serif;
+			}
+			.app {
+				display: grid;
+				grid-template-columns: minmax(0, 520px) 320px;
+				justify-content: center;
+				gap: 24px;
+				padding: 20px;
+				height: 100vh;
+			}
+			.stage {
+				position: relative;
+				border: 1px solid var(--gray-border);
+				background: var(--board-bg);
+				overflow: hidden;
+			}
+			.noscript {
+				position: absolute;
+				margin: 0;
+				inset: 40% 16px auto;
+				border: 1px solid var(--gray-border);
+				background: var(--white);
+				padding: 12px 14px;
+				color: var(--text);
+				font-size: 13px;
+			}
+			#board {
+				display: block;
+				width: 100%;
+				height: 100%;
+			}
+			.hud {
+				display: flex;
+				position: absolute;
+				top: 0;
+				right: 0;
+				left: 0;
+				align-items: baseline;
+				gap: 16px;
+				border-bottom: 1px solid var(--gray-border);
+				background: color-mix(in srgb, var(--white) 92%, transparent);
+				padding: 8px 12px;
+				pointer-events: none;
+				color: var(--gray-text);
+				font-size: 13px;
+				font-variant-numeric: tabular-nums;
+			}
+			.hud strong {
+				color: var(--text);
+				font-weight: 600;
+			}
+			.hud .prize {
+				margin-left: auto;
+			}
+			.hud .prize strong {
+				color: var(--tertiary);
+				font-size: 15px;
+			}
+			.hud-mine {
+				position: absolute;
+				right: 0;
+				bottom: 0;
+				left: 0;
+				border-top: 1px solid var(--gray-border);
+				background: color-mix(in srgb, var(--white) 92%, transparent);
+				padding: 8px 12px;
+				pointer-events: none;
+				color: var(--secondary);
+				font-weight: 600;
+				font-size: 13px;
+				font-variant-numeric: tabular-nums;
+				white-space: pre;
+			}
+			.hud-mine:empty {
+				display: none;
+			}
+			.banner {
+				position: absolute;
+				top: 52px;
+				right: 48px;
+				left: 12px;
+				transform: translateY(-8px);
+				opacity: 0;
+				transition:
+					transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+					opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+				box-shadow: 0 1px 3px oklch(0 0 0 / 0.12);
+				border-radius: 6px;
+				background: var(--tertiary);
+				padding: 10px 14px;
+				pointer-events: none;
+				color: var(--white);
+				font-weight: 700;
+				font-size: 17px;
+				font-variant-numeric: tabular-nums;
+			}
+			.banner small {
+				opacity: 0.8;
+				margin-left: 8px;
+				font-weight: 500;
+				font-size: 13px;
+			}
+			.banner.show {
+				transform: none;
+				opacity: 1;
+			}
+			.banner.mine {
+				background: var(--secondary);
+			}
+			.side {
+				display: flex;
+				flex-direction: column;
+				min-height: 0;
+			}
+			.side section {
+				border-bottom: 1px solid var(--gray-border);
+				padding: 16px 0;
+			}
+			.side section:first-child {
+				padding-top: 0;
+			}
+			.side h1 {
+				margin: 0 0 4px;
+				font-weight: 700;
+				font-size: 20px;
+			}
+			.side .lede {
+				margin: 0;
+				color: var(--gray-text);
+				font-size: 13px;
+			}
+			.side h2 {
+				margin: 0 0 8px;
+				font-weight: 600;
+				font-size: 14px;
+			}
+			label {
+				display: block;
+				margin: 10px 0 4px;
+				color: var(--gray-text);
+				font-size: 13px;
+			}
+			input {
+				border: 1px solid var(--gray-border);
+				border-radius: 6px;
+				background: var(--white);
+				padding: 7px 10px;
+				width: 100%;
+				color: var(--text);
+				font: inherit;
+				font-variant-numeric: tabular-nums;
+			}
+			input:focus-visible {
+				outline: none;
+				box-shadow: 0 0 0 3px color-mix(in srgb, var(--secondary) 18%, transparent);
+				border-color: var(--secondary);
+			}
+			.row {
+				display: flex;
+				gap: 8px;
+			}
+			.row > * {
+				flex: 1;
+			}
+			button {
+				cursor: pointer;
+				font: inherit;
+			}
+			button:focus-visible {
+				outline: 2px solid var(--secondary);
+				outline-offset: 2px;
+			}
+			.primary {
+				transition: background 0.12s;
+				margin-top: 14px;
+				border: 1px solid var(--secondary);
+				border-radius: 5rem;
+				background: var(--secondary);
+				padding: 9px;
+				width: 100%;
+				color: var(--white);
+				font-weight: 600;
+			}
+			.primary:hover {
+				background: var(--secondary-strong-hover);
+			}
+			.primary:disabled {
+				cursor: default;
+				border-color: var(--gray-border);
+				background: var(--gray-hover);
+				color: var(--gray-text);
+			}
+			.hash {
+				margin-top: 4px;
+				color: var(--gray-text);
+				font:
+					12px/1.4 ui-monospace,
+					Consolas,
+					monospace;
+				word-break: break-all;
+			}
+			.opts {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				gap: 8px;
+				margin-top: 12px;
+				color: var(--gray-text);
+				font-size: 13px;
+			}
+			.seg {
+				display: inline-flex;
+				border: 1px solid var(--gray-border);
+				border-radius: 6px;
+				overflow: hidden;
+			}
+			.seg button {
+				border: 0;
+				border-left: 1px solid var(--gray-border);
+				background: var(--white);
+				padding: 4px 10px;
+				color: var(--gray-text);
+				font-size: 13px;
+			}
+			.seg button:first-child {
+				border-left: 0;
+			}
+			.seg button:hover {
+				background: var(--gray-bg);
+			}
+			.seg button.on {
+				background: var(--secondary-bg);
+				color: var(--tertiary);
+				font-weight: 600;
+			}
+			.results {
+				flex: 1;
+				border-bottom: 0 !important;
+				min-height: 120px;
+				overflow: auto;
+			}
+			.results ol {
+				margin: 0;
+				padding: 0;
+				font-size: 14px;
+				font-variant-numeric: tabular-nums;
+				list-style: none;
+			}
+			.results li {
+				display: grid;
+				grid-template-columns: 40px 1fr auto;
+				border-bottom: 1px solid var(--gray-bg);
+				padding: 5px 0;
+			}
+			.results li .rank {
+				color: var(--gray-text);
+			}
+			.results li .tag {
+				color: var(--gray-text);
+				font-size: 12px;
+			}
+			.results li.prize {
+				font-weight: 600;
+			}
+			.results li.prize .rank,
+			.results li.prize .tag {
+				color: var(--tertiary);
+			}
+			.results li.mine {
+				color: var(--secondary);
+			}
+			.results .empty {
+				color: var(--gray-text);
+				font-size: 13px;
+			}
+			#verify {
+				margin-top: 10px;
+				color: var(--gray-text);
+				font-size: 12px;
+				font-variant-numeric: tabular-nums;
+			}
+			#verify .ok {
+				color: var(--secondary);
+				font-weight: 600;
+			}
+			@media (max-width: 860px) {
+				.app {
+					grid-template-columns: 1fr;
+					padding: 16px;
+					height: auto;
+				}
+				.stage {
+					height: 70vh;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="app">
+			<div class="stage">
+				<canvas id="board"></canvas>
+				<p class="noscript" id="noscript">
+					이 화면에서는 스크립트가 실행되지 않아 추첨이 움직이지 않습니다.<br />
+					http://127.0.0.1:8765/index.html 이나 일반 브라우저에서 열어 주세요.
+				</p>
+				<div class="hud">
+					<span><strong id="hudTime">0.0</strong>초</span>
+					<span>도착 <strong id="hudCount">0 / 0</strong></span>
+					<span class="prize">남은 상품 <strong id="hudPrize">0</strong></span>
+				</div>
+				<div class="hud-mine" id="hudMine"></div>
+				<div class="banner" id="banner"></div>
+			</div>
+			<div class="side">
+				<section>
+					<h1>강의평가 응모권 추첨</h1>
+					<p class="lede">
+						먼저 결승선에 닿은 공부터 상품을 받습니다. 같은 시드로 돌리면 결과가 같습니다.
+					</p>
+				</section>
+				<section>
+					<label for="seed">시드</label>
+					<input id="seed" value="kentech-2026-fall" />
+					<div class="hash">SHA-256 <span id="hash">-</span></div>
+					<div class="row">
+						<div>
+							<label for="count">응모권 수</label>
+							<input id="count" type="number" min="2" max="600" value="120" />
+						</div>
+						<div>
+							<label for="prizes">상품 수</label>
+							<input id="prizes" type="number" min="1" max="50" value="5" />
+						</div>
+					</div>
+					<label for="mine">내 응모권 번호 (쉼표로 구분)</label>
+					<input id="mine" value="7, 42, 88" />
+					<button id="start" class="primary">추첨 시작</button>
+					<div class="opts">
+						<span>속도</span>
+						<div class="seg" id="speed">
+							<button data-v="1" class="on">1배</button>
+							<button data-v="2">2배</button>
+							<button data-v="4">4배</button>
+						</div>
+					</div>
+					<div class="opts">
+						<span>화면</span>
+						<div class="seg" id="follow">
+							<button data-v="leader" class="on">선두</button>
+							<button data-v="mine">내 공</button>
+						</div>
+					</div>
+				</section>
+				<section class="results">
+					<h2>도착 순서</h2>
+					<ol id="ranking"></ol>
+					<div class="empty" id="rankEmpty">추첨을 시작하면 여기에 쌓입니다.</div>
+					<div id="verify"></div>
+				</section>
+			</div>
+		</div>
+
+		<script src="engine.js"></script>
+		<script>
+			document.getElementById('noscript').remove();
+			const E = globalThis.PinballEngine;
+			const canvas = document.getElementById('board');
+			const ctx = canvas.getContext('2d');
+			const $ = (id) => document.getElementById(id);
+			const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+			// CSS 토큰을 캔버스에서도 쓴다.
+			const css = getComputedStyle(document.documentElement);
+			const T = {};
+			for (const k of [
+				'white',
+				'text',
+				'gray-text',
+				'gray-border',
+				'gray-bg',
+				'primary',
+				'primary-bg',
+				'secondary',
+				'tertiary',
+				'board-bg',
+				'board-wall',
+				'board-peg',
+				'board-paddle',
+				'board-bumper',
+				'ball-fill',
+				'ball-line',
+				'ball-mine'
+			])
+				T[k] = css.getPropertyValue('--' + k).trim();
+			// var() 참조는 캔버스가 못 읽으므로 실제 값으로 푼다.
+			for (const k in T) {
+				const m = /^var\(--(.+)\)$/.exec(T[k]);
+				if (m) T[k] = T[m[1]] || css.getPropertyValue('--' + m[1]).trim();
+			}
+			const FONT = "'Pretendard', sans-serif";
+
+			let sim = null;
+			let running = false;
+			let speed = 1;
+			let follow = 'leader';
+			let camY = 0;
+			let acc = 0;
+			let last = 0;
+			let mine = new Set();
+			let prizeCount = 5;
+			let renderedRanks = 0;
+			let countdown = 0; // 남은 카운트다운(초)
+			let timeScale = 1; // 결승 근처 슬로모션(화면 연출 전용)
+			let particles = [];
+			let bannerTimer = 0;
+
+			// 아래 Math.random 은 꽃가루 연출에만 쓰고, 추첨 결과에는 영향이 없다.
+			function burst(x, y) {
+				if (reduceMotion) return;
+				const colors = [T.tertiary, T.secondary, T.primary];
+				for (let i = 0; i < 36; i++) {
+					const a = Math.random() * Math.PI * 2;
+					const sp = 100 + Math.random() * 220;
+					particles.push({
+						x,
+						y,
+						vx: Math.cos(a) * sp,
+						vy: Math.sin(a) * sp - 200,
+						life: 1.0 + Math.random() * 0.6,
+						rot: Math.random() * 6,
+						vr: (Math.random() - 0.5) * 10,
+						c: colors[i % colors.length]
+					});
+				}
+			}
+
+			const pad4 = (n) => String(n).padStart(4, '0');
+
+			function showBanner(rank, ticket, isMine) {
+				const el = $('banner');
+				el.className = 'banner' + (isMine ? ' mine' : '');
+				el.innerHTML = `${rank}등 #${pad4(ticket)}<small>${isMine ? '내 응모권' : `상품 ${prizeCount - rank}개 남음`}</small>`;
+				void el.offsetWidth;
+				el.classList.add('show');
+				bannerTimer = 2.2;
+			}
+
+			function currentRank(ticket) {
+				const idx = sim.finished.findIndex((f) => f.ticket === ticket);
+				if (idx >= 0) return { rank: idx + 1, done: true };
+				const order = sim.active.slice().sort((a, b) => b.y - a.y);
+				const i = order.findIndex((b) => b.ticket === ticket);
+				return i >= 0 ? { rank: sim.finished.length + i + 1, done: false } : null;
+			}
+
+			function parseMine() {
+				return new Set(
+					$('mine')
+						.value.split(',')
+						.map((s) => parseInt(s.trim(), 10))
+						.filter((n) => Number.isFinite(n))
+				);
+			}
+
+			async function updateHash() {
+				const text = $('seed').value;
+				try {
+					const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+					$('hash').textContent = [...new Uint8Array(buf)]
+						.map((b) => b.toString(16).padStart(2, '0'))
+						.join('');
+				} catch {
+					$('hash').textContent = '(이 환경에서는 계산 불가)';
+				}
+			}
+
+			function tickets() {
+				const n = Math.max(2, Math.min(600, parseInt($('count').value, 10) || 2));
+				return Array.from({ length: n }, (_, i) => i + 1);
+			}
+
+			function reset() {
+				sim = E.createSim({ seed: $('seed').value, tickets: tickets() });
+				mine = parseMine();
+				prizeCount = Math.max(1, parseInt($('prizes').value, 10) || 1);
+				camY = sim.minSpawnY - 40;
+				acc = 0;
+				renderedRanks = 0;
+				$('ranking').innerHTML = '';
+				$('rankEmpty').hidden = false;
+				$('verify').textContent = '';
+				particles = [];
+				countdown = 0;
+				$('banner').classList.remove('show');
+				running = false;
+				$('start').textContent = '추첨 시작';
+				$('start').disabled = false;
+			}
+
+			function resize() {
+				const r = canvas.getBoundingClientRect();
+				const dpr = window.devicePixelRatio || 1;
+				canvas.width = Math.round(r.width * dpr);
+				canvas.height = Math.round(r.height * dpr);
+			}
+
+			function viewHeightWorld() {
+				return canvas.height / (canvas.width / E.WORLD_W);
+			}
+
+			function updateCamera() {
+				const vh = viewHeightWorld();
+				let target = camY;
+				const act = sim.active;
+				if (act.length) {
+					let pool = act;
+					if (follow === 'mine') {
+						const m = act.filter((b) => mine.has(b.ticket));
+						if (m.length) pool = m;
+					}
+					let maxY = -Infinity;
+					for (const b of pool) if (b.y > maxY) maxY = b.y;
+					target = maxY - vh * 0.6;
+				} else {
+					target = E.FINISH_Y + 120 - vh;
+				}
+				const minY = sim.minSpawnY - 40;
+				const maxCam = E.FINISH_Y + 140 - vh;
+				target = Math.max(minY, Math.min(maxCam, target));
+				camY += (target - camY) * 0.08;
+			}
+
+			function draw() {
+				const s = canvas.width / E.WORLD_W;
+				const vh = viewHeightWorld();
+				ctx.setTransform(1, 0, 0, 1, 0, 0);
+				ctx.fillStyle = T['board-bg'];
+				ctx.fillRect(0, 0, canvas.width, canvas.height);
+				ctx.setTransform(s, 0, 0, s, 0, -camY * s);
+				const top = camY - 40;
+				const bottom = camY + vh + 40;
+
+				ctx.lineCap = 'round';
+				for (const sg of sim.map.segs) {
+					if (Math.max(sg.ay, sg.by) < top || Math.min(sg.ay, sg.by) > bottom) continue;
+					const isGate = sg.until !== undefined;
+					if (isGate && sim.t > sg.until) continue;
+					ctx.strokeStyle = isGate ? T['gray-text'] : T['board-wall'];
+					ctx.lineWidth = isGate ? 3 : 4;
+					if (isGate) ctx.setLineDash([8, 6]);
+					ctx.beginPath();
+					ctx.moveTo(sg.ax, sg.ay);
+					ctx.lineTo(sg.bx, sg.by);
+					ctx.stroke();
+					ctx.setLineDash([]);
+				}
+
+				for (const p of sim.map.pegs) {
+					if (p.y < top || p.y > bottom) continue;
+					ctx.beginPath();
+					ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+					if (p.bumper) {
+						// 부딪힌 직후 잠깐 채워졌다가 빠진다. 다른 효과는 없다.
+						const hit = p.hitT !== undefined ? Math.max(0, 1 - (sim.t - p.hitT) / 18) : 0;
+						ctx.fillStyle = hit > 0 ? T['board-bumper'] : T.white;
+						ctx.globalAlpha = hit > 0 ? 0.35 + hit * 0.65 : 1;
+						ctx.fill();
+						ctx.globalAlpha = 1;
+						ctx.lineWidth = 3;
+						ctx.strokeStyle = T['board-bumper'];
+						ctx.stroke();
+					} else {
+						ctx.fillStyle = T['board-peg'];
+						ctx.fill();
+					}
+				}
+
+				ctx.lineWidth = 6;
+				for (const p of sim.map.paddles) {
+					if (p.cy + p.len < top || p.cy - p.len > bottom) continue;
+					const e = E.paddleEnds(p);
+					// 큰 막대는 벽 위로 지나가므로 더 굵고 진하게 그린다.
+					ctx.lineWidth = p.big ? 9 : 6;
+					ctx.strokeStyle = T['board-paddle'];
+					ctx.beginPath();
+					ctx.moveTo(e[0], e[1]);
+					ctx.lineTo(e[2], e[3]);
+					ctx.stroke();
+					ctx.beginPath();
+					ctx.arc(p.cx, p.cy, 3.5, 0, Math.PI * 2);
+					ctx.fillStyle = T.white;
+					ctx.fill();
+				}
+
+				// 결승선은 큰 막대 위에 그려, 막대가 결승선 아래로 지나가는 것처럼 보이게 한다.
+				const fy = E.FINISH_Y;
+				if (fy > top && fy < bottom) {
+					for (let x = 0; x < E.WORLD_W; x += 12) {
+						const odd = (x / 12) % 2;
+						ctx.fillStyle = odd ? T.tertiary : T.white;
+						ctx.fillRect(x, fy, 12, 6);
+						ctx.fillStyle = odd ? T.white : T.tertiary;
+						ctx.fillRect(x, fy + 6, 12, 6);
+					}
+					ctx.strokeStyle = T.tertiary;
+					ctx.lineWidth = 1;
+					ctx.strokeRect(0, fy, E.WORLD_W, 12);
+					ctx.fillStyle = T['gray-bg'];
+					ctx.fillRect(0, fy + 12, E.WORLD_W, 400);
+				}
+
+				const list = sim.active.slice().sort((a, b) => mine.has(a.ticket) - mine.has(b.ticket));
+				ctx.textAlign = 'center';
+				ctx.textBaseline = 'middle';
+				for (const b of list) {
+					if (b.y < top || b.y > bottom) continue;
+					const isMine = mine.has(b.ticket);
+					ctx.beginPath();
+					ctx.arc(b.x, b.y, b.r - 0.5, 0, Math.PI * 2);
+					ctx.fillStyle = isMine ? T['ball-mine'] : T['ball-fill'];
+					ctx.fill();
+					ctx.lineWidth = 1;
+					ctx.strokeStyle = isMine ? T.tertiary : T['ball-line'];
+					ctx.stroke();
+					ctx.fillStyle = isMine ? T.white : T.text;
+					ctx.font = `600 ${b.ticket >= 100 ? 7 : 8.5}px ${FONT}`;
+					ctx.fillText(String(b.ticket), b.x, b.y + 0.5);
+				}
+
+				for (const p of particles) {
+					ctx.save();
+					ctx.translate(p.x, p.y);
+					ctx.rotate(p.rot);
+					ctx.globalAlpha = Math.min(1, p.life);
+					ctx.fillStyle = p.c;
+					ctx.fillRect(-3, -1.5, 6, 3);
+					ctx.restore();
+				}
+				ctx.globalAlpha = 1;
+
+				drawMinimap();
+				drawOverlay();
+			}
+
+			function drawMinimap() {
+				const dpr = canvas.width / canvas.getBoundingClientRect().width;
+				const w = 22 * dpr;
+				const pad = 10 * dpr;
+				const y0 = 48 * dpr;
+				const h = canvas.height - y0 - 48 * dpr;
+				const x0 = canvas.width - w - pad;
+				const minY = sim.minSpawnY - 40;
+				const span = E.FINISH_Y + 40 - minY;
+				const sx = w / E.WORLD_W;
+				const sy = h / span;
+				const my = (y) => y0 + (y - minY) * sy;
+				ctx.setTransform(1, 0, 0, 1, 0, 0);
+				ctx.fillStyle = T['gray-bg'];
+				ctx.fillRect(x0, y0, w, h);
+				ctx.strokeStyle = T['gray-border'];
+				ctx.lineWidth = dpr;
+				ctx.strokeRect(x0, y0, w, h);
+				const vh = viewHeightWorld();
+				ctx.strokeStyle = T.tertiary;
+				ctx.strokeRect(x0, my(camY), w, vh * sy);
+				ctx.fillStyle = T.tertiary;
+				ctx.fillRect(x0, my(E.FINISH_Y), w, 2 * dpr);
+				for (const b of sim.active) {
+					const m = mine.has(b.ticket);
+					ctx.fillStyle = m ? T.secondary : T['gray-text'];
+					const r = (m ? 2.4 : 1) * dpr;
+					ctx.fillRect(x0 + b.x * sx - r, my(b.y) - r, r * 2, r * 2);
+				}
+			}
+
+			function drawOverlay() {
+				ctx.setTransform(1, 0, 0, 1, 0, 0);
+				const dpr = canvas.width / canvas.getBoundingClientRect().width;
+				const cx = canvas.width / 2;
+				if (countdown > 0) {
+					const n = Math.ceil(countdown);
+					ctx.textAlign = 'center';
+					ctx.textBaseline = 'middle';
+					ctx.font = `700 ${72 * dpr}px ${FONT}`;
+					ctx.lineWidth = 8 * dpr;
+					ctx.strokeStyle = T.white;
+					ctx.strokeText(String(n), cx, canvas.height * 0.42);
+					ctx.fillStyle = T.tertiary;
+					ctx.fillText(String(n), cx, canvas.height * 0.42);
+				}
+				if (sim.over && bannerTimer <= 0) {
+					const winners = sim.finished.slice(0, prizeCount);
+					const padX = 20 * dpr;
+					const boxW = Math.min(canvas.width - 64 * dpr, 300 * dpr);
+					const boxH = (76 + winners.length * 32 + 8) * dpr;
+					const bx = 16 * dpr;
+					const by = 56 * dpr;
+					ctx.fillStyle = 'oklch(1 0 0 / 0.7)';
+					ctx.fillRect(0, 0, canvas.width, canvas.height);
+					ctx.fillStyle = T.white;
+					ctx.strokeStyle = T['gray-border'];
+					ctx.lineWidth = dpr;
+					ctx.fillRect(bx, by, boxW, boxH);
+					ctx.strokeRect(bx, by, boxW, boxH);
+					ctx.fillStyle = T.tertiary;
+					ctx.fillRect(bx, by, boxW, 4 * dpr);
+					ctx.textAlign = 'left';
+					ctx.textBaseline = 'middle';
+					ctx.fillStyle = T.text;
+					ctx.font = `700 ${18 * dpr}px ${FONT}`;
+					ctx.fillText('당첨 응모권', bx + padX, by + 32 * dpr);
+					ctx.fillStyle = T['gray-text'];
+					ctx.font = `400 ${13 * dpr}px ${FONT}`;
+					ctx.fillText(
+						`상품 ${prizeCount}개 · 응모권 ${sim.balls.length}장`,
+						bx + padX,
+						by + 54 * dpr
+					);
+					winners.forEach((w, i) => {
+						const y = by + (88 + i * 32) * dpr;
+						const isMine = mine.has(w.ticket);
+						ctx.font = `500 ${14 * dpr}px ${FONT}`;
+						ctx.fillStyle = T['gray-text'];
+						ctx.fillText(`${i + 1}등`, bx + padX, y);
+						ctx.font = `700 ${17 * dpr}px ${FONT}`;
+						ctx.fillStyle = isMine ? T.secondary : T.text;
+						ctx.fillText(`#${pad4(w.ticket)}`, bx + padX + 44 * dpr, y);
+						if (isMine) {
+							ctx.font = `600 ${12 * dpr}px ${FONT}`;
+							ctx.textAlign = 'right';
+							ctx.fillText('내 응모권', bx + boxW - padX, y);
+							ctx.textAlign = 'left';
+						}
+					});
+				}
+			}
+
+			function syncRanking() {
+				const ol = $('ranking');
+				while (renderedRanks < sim.finished.length) {
+					const f = sim.finished[renderedRanks];
+					const li = document.createElement('li');
+					const rank = renderedRanks + 1;
+					const won = rank <= prizeCount;
+					const isMine = mine.has(f.ticket);
+					if (won) li.classList.add('prize');
+					if (isMine) li.classList.add('mine');
+					li.innerHTML = `<span class="rank">${rank}</span><span>#${pad4(f.ticket)}</span><span class="tag">${won ? '당첨' : isMine ? '내 공' : ''}</span>`;
+					ol.appendChild(li);
+					$('rankEmpty').hidden = true;
+					if (won) {
+						showBanner(rank, f.ticket, isMine);
+						burst(E.WORLD_W / 2, E.FINISH_Y);
+					}
+					renderedRanks++;
+				}
+				$('hudTime').textContent = (sim.t * E.DT).toFixed(1);
+				$('hudCount').textContent = `${sim.finished.length} / ${sim.balls.length}`;
+				$('hudPrize').textContent = String(Math.max(0, prizeCount - sim.finished.length));
+				const mineRanks = [...mine]
+					.map((t) => ({ t, r: currentRank(t) }))
+					.filter((x) => x.r)
+					.sort((a, b) => a.r.rank - b.r.rank);
+				$('hudMine').textContent = mineRanks.length
+					? '내 공   ' +
+						mineRanks
+							.slice(0, 3)
+							.map((x) => `#${x.t} ${x.r.rank}위${x.r.done ? ' 도착' : ''}`)
+							.join('   ')
+					: '';
+			}
+
+			function updateEffects(dt) {
+				for (const p of particles) {
+					p.vy += 700 * dt;
+					p.vx *= 0.99;
+					p.x += p.vx * dt;
+					p.y += p.vy * dt;
+					p.rot += p.vr * dt;
+					p.life -= dt;
+				}
+				particles = particles.filter((p) => p.life > 0);
+				if (bannerTimer > 0) {
+					bannerTimer -= dt;
+					if (bannerTimer <= 0) $('banner').classList.remove('show');
+				}
+				// 상품이 남았고 결승 근처에 공이 있으면 슬로모션
+				let target = 1;
+				if (running && sim.finished.length < prizeCount) {
+					for (const b of sim.active) {
+						if (b.y > E.FINISH_Y - 110) {
+							target = 0.35;
+							break;
+						}
+					}
+				}
+				timeScale += (target - timeScale) * Math.min(1, dt * 6);
+			}
+
+			function onFinish() {
+				running = false;
+				timeScale = 1;
+				$('start').textContent = '다시 보기';
+				$('start').disabled = false;
+				const live = E.checksum(sim);
+				const again = E.runHeadless({ seed: sim.seed, tickets: tickets() });
+				const ok = live === again.checksum;
+				$('verify').innerHTML =
+					`화면 결과 <code>${live}</code> · 다시 계산 <code>${again.checksum}</code> ` +
+					(ok ? '<span class="ok">일치</span>' : '<span>불일치</span>');
+			}
+
+			function frame(now) {
+				const rawDt = Math.min(1, (now - last) / 1000);
+				const dt = Math.min(0.1, rawDt);
+				last = now;
+				if (countdown > 0) {
+					countdown -= rawDt;
+					if (countdown <= 0) {
+						countdown = 0;
+						running = true;
+						$('start').textContent = '진행 중';
+					}
+				}
+				if (sim) updateEffects(rawDt);
+				if (running && sim && !sim.over) {
+					acc += dt * speed * timeScale;
+					while (acc >= E.DT && !sim.over) {
+						E.step(sim);
+						acc -= E.DT;
+					}
+					if (sim.over) onFinish();
+				}
+				if (sim) {
+					updateCamera();
+					draw();
+					syncRanking();
+				}
+				requestAnimationFrame(frame);
+			}
+
+			$('start').addEventListener('click', () => {
+				if (running || countdown > 0) return;
+				if (!sim || sim.over || sim.t > 0) reset();
+				countdown = 3;
+				$('start').textContent = '곧 시작';
+				$('start').disabled = true;
+			});
+			for (const id of ['seed', 'count', 'mine', 'prizes']) {
+				$(id).addEventListener('change', () => {
+					reset();
+					updateHash();
+				});
+			}
+			$('speed').addEventListener('click', (e) => {
+				const b = e.target.closest('button');
+				if (!b) return;
+				speed = Number(b.dataset.v);
+				[...$('speed').children].forEach((c) => c.classList.toggle('on', c === b));
+			});
+			$('follow').addEventListener('click', (e) => {
+				const b = e.target.closest('button');
+				if (!b) return;
+				follow = b.dataset.v;
+				[...$('follow').children].forEach((c) => c.classList.toggle('on', c === b));
+			});
+			window.addEventListener('resize', resize);
+
+			resize();
+			reset();
+			updateHash();
+			last = performance.now();
+			requestAnimationFrame(frame);
+		</script>
+	</body>
+</html>
