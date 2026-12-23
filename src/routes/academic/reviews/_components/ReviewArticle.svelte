@@ -1,13 +1,12 @@
 <script lang="ts">
 	import Calendar from '@lucide/svelte/icons/calendar';
 	import Pencil from '@lucide/svelte/icons/pencil';
-	import Trash from '@lucide/svelte/icons/trash-2';
 
 	import type { Review, ReviewPermissions } from '$lib/types/review.type.js';
 
 	import { resolve } from '$app/paths';
 	import ArticleHeader from '$components/ArticleHeader.svelte';
-	import InlineActionForm from '$components/InlineActionForm.svelte';
+	import DeleteButton from '$components/DeleteButton.svelte';
 	import StarRating from '$components/StarRating.svelte';
 	import { TERM_LABELS } from '$lib/shared/view.js';
 
@@ -40,14 +39,10 @@
 		>
 	{/if}
 	{#if permissions.canDelete}
-		<InlineActionForm
+		<DeleteButton
 			actionName="deleteReview"
-			buttonLabel="삭제"
-			buttonClass="ui-button is-icon is-danger"
 			hiddenFields={[{ name: 'review-id', value: review.id }]}
-		>
-			<Trash size="1rem" />
-		</InlineActionForm>
+		/>
 	{/if}
 {/snippet}
 

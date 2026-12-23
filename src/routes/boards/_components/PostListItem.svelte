@@ -16,7 +16,7 @@
 		<span class="comment-count">[{post.commentCount}]</span>
 	</header>
 	<footer>
-		<span>{post.displayName} · 조회 {post.viewCount} · 좋아요 {post.likedBy.length}</span>
+		<span>{post.displayName} · 조회 {post.viewCount} · 좋아요 {post.likeCount}</span>
 		<time datetime={post.createdAt}>{formatRelativeDate(post.createdAt)}</time>
 	</footer>
 </a>

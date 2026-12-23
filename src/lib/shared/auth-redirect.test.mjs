@@ -17,6 +17,7 @@ test('로그인이 필요한 경로를 하나의 목록으로 판별한다', () 
 		'/admin',
 		'/admin/events',
 		'/profile',
+		'/search',
 		'/boards/free/new',
 		'/boards/notice/abc/edit',
 		'/bylaws/new',
@@ -34,7 +35,8 @@ test('로그인이 필요한 경로를 하나의 목록으로 판별한다', () 
 		'/games',
 		'/life/meetupsx',
 		'/academicx',
-		'/eventsx'
+		'/eventsx',
+		'/searchx'
 	]) {
 		assert.equal(isLoginRequiredPath(path), false, path);
 	}

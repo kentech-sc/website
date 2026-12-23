@@ -60,8 +60,8 @@ export type SubmissionPreview = Pick<
 	'id' | 'kind' | 'category' | 'title' | 'status' | 'createdAt'
 > & { supportCount: number };
 
-/** 화면에 보내는 형태. 동의·공감한 사람의 ID 대신 인원과 본인 참여 여부만 담는다. */
-export type Submission = Omit<SubmissionEntity, 'supporterIds'> & {
+/** 화면에 보내는 형태. 작성자·답변자·참여자의 ID 대신 표시 이름, 인원, 본인 참여 여부만 담는다. */
+export type Submission = Omit<SubmissionEntity, 'authorId' | 'responderId' | 'supporterIds'> & {
 	authorName: string | null;
 	responderName: string | null;
 	supportCount: number;

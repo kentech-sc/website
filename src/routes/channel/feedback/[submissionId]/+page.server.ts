@@ -3,6 +3,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { SubmissionId } from '$lib/types/submission.type.js';
 
 import { withActionErrorHandling, withLoadErrorHandling } from '$lib/server/errors.js';
+import { readRequiredText } from '$lib/server/form.js';
 import * as FeedbackUsecase from '$lib/usecase/feedback.usecase.js';
 
 function readSubmissionId(formData: FormData): SubmissionId {
@@ -13,9 +14,7 @@ function setReviewAction(reviewing: boolean) {
 	return withActionErrorHandling(async ({ params, locals }) => {
 		const { submissionId } = params;
 		if (!submissionId) return fail(400, { message: '문의·건의 ID가 필요합니다.' });
-		return {
-			submission: await FeedbackUsecase.setFeedbackReview(submissionId, locals.user, reviewing)
-		};
+		await FeedbackUsecase.setFeedbackReview(submissionId, locals.user, reviewing);
 	});
 }
 
@@ -38,34 +37,28 @@ export const actions = {
 	}),
 	supportSubmission: withActionErrorHandling(async ({ request, locals }) => {
 		const submissionId = readSubmissionId(await request.formData());
-		return { submission: await FeedbackUsecase.supportFeedback(submissionId, locals.user) };
+		await FeedbackUsecase.supportFeedback(submissionId, locals.user);
 	}),
 	cancelSupport: withActionErrorHandling(async ({ request, locals }) => {
 		const submissionId = readSubmissionId(await request.formData());
-		return { submission: await FeedbackUsecase.cancelFeedbackSupport(submissionId, locals.user) };
+		await FeedbackUsecase.cancelFeedbackSupport(submissionId, locals.user);
 	}),
 	startReview: setReviewAction(true),
 	cancelReview: setReviewAction(false),
 	respond: withActionErrorHandling(async ({ request, locals }) => {
 		const formData = await request.formData();
 		const submissionId = readSubmissionId(formData);
-		const response = (formData.get('response') ?? '').toString();
-		if (!response || !submissionId) return fail(400, { message: '답변 내용은 필수입니다.' });
-		return {
-			submission: await FeedbackUsecase.respondToFeedback(submissionId, locals.user, response)
-		};
+		const response = readRequiredText(formData, 'response', '답변 내용은 필수입니다.');
+		await FeedbackUsecase.respondToFeedback(submissionId, locals.user, response);
 	}),
 	updateResponse: withActionErrorHandling(async ({ request, locals }) => {
 		const formData = await request.formData();
 		const submissionId = readSubmissionId(formData);
-		const response = (formData.get('response') ?? '').toString();
-		if (!response || !submissionId) return fail(400, { message: '답변 내용은 필수입니다.' });
-		return {
-			submission: await FeedbackUsecase.updateFeedbackResponse(submissionId, locals.user, response)
-		};
+		const response = readRequiredText(formData, 'response', '답변 내용은 필수입니다.');
+		await FeedbackUsecase.updateFeedbackResponse(submissionId, locals.user, response);
 	}),
 	deleteResponse: withActionErrorHandling(async ({ request, locals }) => {
 		const submissionId = readSubmissionId(await request.formData());
-		return { submission: await FeedbackUsecase.deleteFeedbackResponse(submissionId, locals.user) };
+		await FeedbackUsecase.deleteFeedbackResponse(submissionId, locals.user);
 	})
 };

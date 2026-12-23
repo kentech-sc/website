@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Page, SearchEntity } from '$lib/types/general.type.js';
+	import type { Page, SearchItem } from '$lib/types/general.type.js';
 
 	import { resolve } from '$app/paths';
 	import PaginatedList from '$components/PaginatedList.svelte';
@@ -10,11 +10,11 @@
 	let {
 		searchPage
 	}: {
-		searchPage: Page<SearchEntity>;
+		searchPage: Page<SearchItem>;
 	} = $props();
 </script>
 
-{#snippet ListItem(item: SearchEntity)}
+{#snippet ListItem(item: SearchItem)}
 	{@const href =
 		'boardId' in item
 			? boardPostPath(item.boardId, item.id.toString())

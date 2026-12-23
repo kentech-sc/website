@@ -1,35 +1,28 @@
 <script lang="ts">
-	import Trash2 from '@lucide/svelte/icons/trash-2';
-
 	import type { Comment, CommentPermissionMap } from '$lib/types/comment.type.js';
-	import type { UserId } from '$lib/types/user.type.js';
 
-	import InlineActionForm from '$components/InlineActionForm.svelte';
+	import DeleteButton from '$components/DeleteButton.svelte';
 	import { formatDate } from '$lib/shared/utils.js';
 
 	let {
-		authorId,
 		comments,
 		commentPermissions
-	}: { authorId: UserId; comments: Comment[]; commentPermissions: CommentPermissionMap } = $props();
+	}: { comments: Comment[]; commentPermissions: CommentPermissionMap } = $props();
 </script>
 
 {#each comments as comment (comment.id)}
 	<article class="module">
 		<header>
-			<strong class:is-author={authorId === comment.userId}>{comment.displayName}</strong>
+			<strong class:is-author={comment.isPostAuthor}>{comment.displayName}</strong>
 			<div>
 				<time datetime={comment.createdAt}>{formatDate(comment.createdAt)}</time>
 				{#if commentPermissions[comment.id]?.canDelete}
-					<InlineActionForm
+					<DeleteButton
 						actionName="deleteComment"
-						buttonLabel="삭제"
-						buttonClass="ui-button is-icon is-danger is-compact"
 						hiddenFields={[{ name: 'comment-id', value: comment.id }]}
 						policy="reload"
-					>
-						<Trash2 size="0.8rem" />
-					</InlineActionForm>
+						compact
+					/>
 				{/if}
 			</div>
 		</header>

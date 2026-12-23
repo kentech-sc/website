@@ -21,7 +21,7 @@ KENTECH 학생회 웹사이트 저장소입니다. 내부 개발자 기준으로
   - `/academic/reviews`
   - `/academic/reviews/[reviewId]`
   - `/admin/offerings`: 개설 강의 관리 권한자의 엑셀 가져오기
-- 검색
+- 검색 (로그인 필요)
   - `/search`
 - 미니게임
   - `/games`: 순발력(5회 평균), 절대색감(30초), 절대음감(30초), 분리수거(30초), 종목별 주간·역대 랭킹

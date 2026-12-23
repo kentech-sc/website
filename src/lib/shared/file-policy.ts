@@ -14,6 +14,8 @@ export const FILE_POLICY = {
 	}
 } as const;
 
+export const MAX_FILE_SIZE_LABEL = `${FILE_POLICY.maxFileSize / MB}MB`;
+
 export const FILE_EXTENSIONS = {
 	images: ['jpg', 'jpeg', 'png', 'apng', 'webp'],
 	documents: ['pdf', 'txt', 'md', 'json', 'csv', 'yml', 'yaml', 'docx', 'xlsx', 'pptx']

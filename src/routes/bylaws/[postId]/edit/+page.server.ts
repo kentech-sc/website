@@ -2,7 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 
 import type { PostId } from '$lib/types/post.type.js';
 
-import editorActions, { normalizeEditorContent } from '$lib/server/editor.js';
+import editorActions, { readArticleForm } from '$lib/server/editor.js';
 import { withActionErrorHandling, withLoadErrorHandling } from '$lib/server/errors.js';
 import { BoardId } from '$lib/types/board.type.js';
 import { AuthorNameMode } from '$lib/types/user.type.js';
@@ -17,23 +17,23 @@ export const load = withLoadErrorHandling(async ({ params, locals }) => {
 export const actions = {
 	editPost: withActionErrorHandling(async ({ request, locals, params }) => {
 		const formData = await request.formData();
-		const title = (formData.get('title') ?? '').toString();
-		const content = (formData.get('content') ?? '').toString();
-		const authorNameModeRaw = (formData.get('authorNameMode') ?? '').toString();
-		if (!Object.values(AuthorNameMode).includes(authorNameModeRaw as AuthorNameMode)) {
+		const authorNameModeRaw = formData.get('authorNameMode')?.toString() ?? null;
+		// 남의 글을 고치는 운영진의 폼에는 표시 방식이 없다.
+		if (
+			authorNameModeRaw !== null &&
+			!Object.values(AuthorNameMode).includes(authorNameModeRaw as AuthorNameMode)
+		) {
 			return fail(400, { message: '표시 방식이 올바르지 않습니다.' });
 		}
-		if (!title || !content) return fail(400, { message: '제목과 내용은 필수입니다.' });
 
-		const fileIds = formData.getAll('fileIds').map((fileId) => fileId.toString());
-		const normalizedEditor = await normalizeEditorContent(content, fileIds);
+		const { title, content, fileIds } = await readArticleForm(formData);
 		const post = await BoardUsecase.editPost(
 			params.postId as PostId,
 			title,
-			normalizedEditor.content,
+			content,
 			locals.user,
-			authorNameModeRaw as AuthorNameMode,
-			normalizedEditor.fileIds
+			authorNameModeRaw as AuthorNameMode | null,
+			fileIds
 		);
 		throw redirect(302, '/bylaws/' + post.id);
 	}),

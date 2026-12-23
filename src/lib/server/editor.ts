@@ -5,10 +5,12 @@ import type { UploadFileMetadata } from '$lib/shared/file-policy.js';
 import type { FileId, FileMeta } from '$lib/types/file-meta.type.js';
 
 import { AppError, withActionErrorHandling } from '$lib/server/errors.js';
+import { ARTICLE_REQUIRED_MESSAGE, readRequiredText } from '$lib/server/form.js';
 import * as FileMetaService from '$lib/services/file-meta.service.js';
 import * as ThrottleService from '$lib/services/throttle.service.js';
 import { FILE_POLICY } from '$lib/shared/file-policy.js';
 import { APP_ERROR } from '$lib/shared/rule.js';
+import { isBlankHtml } from '$lib/shared/utils.js';
 import * as FileUsecase from '$lib/usecase/file.usecase.js';
 
 function createUniqueFileIds(fileIds: string[]): FileId[] {
@@ -19,7 +21,7 @@ function isImageFile(fileMeta: FileMeta): boolean {
 	return fileMeta.mime.startsWith('image/');
 }
 
-export async function normalizeEditorContent(
+async function normalizeEditorContent(
 	content: string,
 	submittedFileIds: string[]
 ): Promise<{ content: string; fileIds: FileId[] }> {
@@ -71,6 +73,16 @@ export async function normalizeEditorContent(
 		content: body.innerHTML,
 		fileIds: [...attachmentIds, ...usedImageIds]
 	};
+}
+
+/** 글 작성·수정 폼에서 제목, 본문, 첨부 파일을 읽는다. 편집기를 쓰는 모든 글이 같은 검사를 거친다. */
+export async function readArticleForm(formData: FormData) {
+	const title = readRequiredText(formData, 'title');
+	const content = (formData.get('content') ?? '').toString();
+	if (isBlankHtml(content)) throw new AppError(APP_ERROR.BAD_REQUEST, ARTICLE_REQUIRED_MESSAGE);
+
+	const fileIds = formData.getAll('fileIds').map((fileId) => fileId.toString());
+	return { title, ...(await normalizeEditorContent(content, fileIds)) };
 }
 
 export const editorActions = {

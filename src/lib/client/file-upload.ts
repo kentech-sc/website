@@ -4,7 +4,7 @@ import type { ActionResult } from '@sveltejs/kit';
 
 import { deserialize } from '$app/forms';
 import { optimizeImage } from '$lib/client/image.js';
-import { FILE_POLICY } from '$lib/shared/file-policy.js';
+import { FILE_POLICY, MAX_FILE_SIZE_LABEL } from '$lib/shared/file-policy.js';
 
 type PresignedUpload = {
 	url: string;
@@ -46,7 +46,7 @@ async function prepareFiles(files: File[]): Promise<File[]> {
 
 function assertFileSizes(files: File[]): void {
 	if (files.some((file) => file.size > FILE_POLICY.maxFileSize)) {
-		throw new Error('파일 하나의 최대 크기는 20MB입니다.');
+		throw new Error(`파일 하나의 최대 크기는 ${MAX_FILE_SIZE_LABEL}입니다.`);
 	}
 
 	const totalSize = files.reduce((sum, file) => sum + file.size, 0);

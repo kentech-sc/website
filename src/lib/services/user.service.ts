@@ -165,7 +165,8 @@ export async function deleteUser(operator: User): Promise<void> {
 	if (!isDeleted) throw new AppError(APP_ERROR.NOT_FOUND, '존재하지 않는 사용자입니다.');
 }
 
-function createUserIdToIdx<T extends { userId: UserId }>(
+/** 익명으로 쓴 항목에만 받은 순서대로 번호를 매긴다. 다른 표시 방식으로 쓴 사람은 번호에서 드러나지 않는다. */
+function createUserIdToIdx<T extends { userId: UserId; authorNameMode: AuthorNameMode }>(
 	items: T[],
 	userIdToUser: Map<string, User>
 ): Map<string, number> {
@@ -173,6 +174,7 @@ function createUserIdToIdx<T extends { userId: UserId }>(
 	let idx = 1;
 
 	for (const item of items) {
+		if (item.authorNameMode !== AuthorNameMode.Anonymous) continue;
 		const userId = item.userId.toString();
 		if (!userIdToUser.has(userId)) continue;
 		if (userIdToIdx.has(userId)) continue;

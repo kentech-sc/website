@@ -20,10 +20,9 @@
 <section class="page">
 	<BoardHeader boardId={BoardId.Bylaw} pageType="detail" />
 
-	<BoardArticle {post} user={data.user} permissions={data.postPermissions} />
+	<BoardArticle {post} permissions={data.postPermissions} />
 	<FileList {fileMetas} isEditing={false} />
 	<CommentSection
-		authorId={post.userId}
 		{comments}
 		user={data.user}
 		commentPermissions={data.commentPermissions}

@@ -6,21 +6,18 @@
 	import Heart from '@lucide/svelte/icons/heart';
 	import Message from '@lucide/svelte/icons/message-circle';
 	import Pencil from '@lucide/svelte/icons/pencil';
-	import Trash from '@lucide/svelte/icons/trash-2';
 	import DOMPurify from 'isomorphic-dompurify';
 
 	import type { Post, PostPermissions } from '$lib/types/post.type.js';
-	import type { User } from '$lib/types/user.type.js';
 
 	import ArticleHeader from '$components/ArticleHeader.svelte';
+	import DeleteButton from '$components/DeleteButton.svelte';
 	import InlineActionForm from '$components/InlineActionForm.svelte';
 	import { boardEditPath, boardListPath } from '$lib/shared/paths.js';
 	import { formatDate } from '$lib/shared/utils.js';
 
-	let { post, user, permissions }: { post: Post; user: User; permissions: PostPermissions } =
-		$props();
+	let { post, permissions }: { post: Post; permissions: PostPermissions } = $props();
 
-	let liked = $derived<boolean>(post.likedBy.includes(user.id));
 	const listHref = $derived(boardListPath(post.boardId));
 	const editHref = $derived(boardEditPath(post.boardId, post.id.toString()));
 </script>
@@ -28,18 +25,18 @@
 {#snippet LikeButton()}
 	{#if permissions.canLike || permissions.canUnlike}
 		<InlineActionForm
-			actionName={liked ? 'unlikePost' : 'likePost'}
+			actionName={post.isLiked ? 'unlikePost' : 'likePost'}
 			buttonClass="ui-button"
 			hiddenFields={[{ name: 'post-id', value: post.id }]}
 			policy={{ kind: 'detail', notFoundRedirectTo: listHref }}
 		>
-			<Heart size="1rem" color="red" fill={liked ? 'red' : 'transparent'} />
-			<span>{post.likedBy.length}</span>
+			<Heart size="1rem" color="red" fill={post.isLiked ? 'red' : 'transparent'} />
+			<span>{post.likeCount}</span>
 		</InlineActionForm>
 	{:else}
 		<div class="ui-button">
 			<Heart size="1rem" color="red" fill="transparent" />
-			<span>{post.likedBy.length}</span>
+			<span>{post.likeCount}</span>
 		</div>
 	{/if}
 {/snippet}
@@ -51,15 +48,11 @@
 		>
 	{/if}
 	{#if permissions.canDelete}
-		<InlineActionForm
+		<DeleteButton
 			actionName="deletePost"
-			buttonLabel="삭제"
-			buttonClass="ui-button is-icon is-danger"
 			hiddenFields={[{ name: 'post-id', value: post.id }]}
 			policy={{ kind: 'detail', notFoundRedirectTo: listHref }}
-		>
-			<Trash size="1rem" />
-		</InlineActionForm>
+		/>
 	{/if}
 {/snippet}
 
@@ -71,7 +64,7 @@
 			<span><Clock size="0.8rem" />{formatDate(post.createdAt)}</span>
 			<span><Eye size="0.8rem" />{post.viewCount}</span>
 			<span><Message size="0.8rem" />{post.commentCount}</span>
-			<span><Heart size="0.8rem" />{post.likedBy.length}</span>
+			<span><Heart size="0.8rem" />{post.likeCount}</span>
 		{/snippet}
 	</ArticleHeader>
 	<!-- eslint-disable svelte/no-at-html-tags -->

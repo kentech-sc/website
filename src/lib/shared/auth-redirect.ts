@@ -5,6 +5,7 @@ const LOGIN_REQUIRED_PATHS: readonly RegExp[] = [
 	/^\/academic(?:\/|$)/,
 	/^\/admin(?:\/|$)/,
 	/^\/profile(?:\/|$)/,
+	/^\/search(?:\/|$)/,
 	/^\/events(?:\/|$)/,
 	/^\/life\/meetups(?:\/|$)/,
 	/^\/channel\/petitions(?:\/|$)/,
