@@ -4,6 +4,7 @@ import type { SubmissionId } from '$lib/types/submission.type.js';
 
 import { withActionErrorHandling, withLoadErrorHandling } from '$lib/server/errors.js';
 import { readRequiredText } from '$lib/server/form.js';
+import { shouldCountView } from '$lib/server/view-count.js';
 import * as FeedbackUsecase from '$lib/usecase/feedback.usecase.js';
 
 function readSubmissionId(formData: FormData): SubmissionId {
@@ -18,13 +19,11 @@ function setReviewAction(reviewing: boolean) {
 	});
 }
 
-export const load = withLoadErrorHandling(async ({ params, request, locals }) => {
+export const load = withLoadErrorHandling(async ({ params, request, cookies, locals }) => {
 	const submissionId = params.submissionId;
 	if (!submissionId) throw new Error('문의·건의 ID가 필요합니다.');
-	const shouldIncrementView =
-		new URL(request.url).searchParams.get('x-sveltekit-invalidated') !== '11';
 	return await FeedbackUsecase.getFeedbackDetail(submissionId, locals.user, {
-		incrementView: shouldIncrementView
+		incrementView: shouldCountView({ request, cookies }, submissionId)
 	});
 });
 

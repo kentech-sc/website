@@ -4,20 +4,19 @@ import type { SubmissionId } from '$lib/types/submission.type.js';
 
 import { withActionErrorHandling, withLoadErrorHandling } from '$lib/server/errors.js';
 import { readRequiredText } from '$lib/server/form.js';
+import { shouldCountView } from '$lib/server/view-count.js';
 import * as PetitionUsecase from '$lib/usecase/petition.usecase.js';
 
 function readSubmissionId(formData: FormData): SubmissionId {
 	return (formData.get('submission-id') ?? '').toString();
 }
 
-export const load = withLoadErrorHandling(async ({ params, request, locals }) => {
+export const load = withLoadErrorHandling(async ({ params, request, cookies, locals }) => {
 	const submissionId = params.submissionId;
 	if (!submissionId) throw new Error('청원 ID가 필요합니다.');
 
-	const shouldIncrementView =
-		new URL(request.url).searchParams.get('x-sveltekit-invalidated') !== '11';
 	return await PetitionUsecase.getPetitionDetail(submissionId, locals.user, {
-		incrementView: shouldIncrementView
+		incrementView: shouldCountView({ request, cookies }, submissionId)
 	});
 });
 

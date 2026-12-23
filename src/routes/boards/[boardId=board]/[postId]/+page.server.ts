@@ -6,22 +6,21 @@ import type { PostId } from '$lib/types/post.type.js';
 
 import { withActionErrorHandling, withLoadErrorHandling } from '$lib/server/errors.js';
 import { readRequiredText } from '$lib/server/form.js';
+import { shouldCountView } from '$lib/server/view-count.js';
 import { AuthorNameMode } from '$lib/types/user.type.js';
 import * as BoardUsecase from '$lib/usecase/board.usecase.js';
 
-export const load = withLoadErrorHandling(async ({ params, request, locals }) => {
+export const load = withLoadErrorHandling(async ({ params, request, cookies, locals }) => {
 	const postIdRaw = params.postId;
 	if (!postIdRaw) throw new Error('게시글 ID가 필요합니다.');
 	const postId: PostId = postIdRaw;
 
-	const shouldIncrementView =
-		new URL(request.url).searchParams.get('x-sveltekit-invalidated') !== '11';
 	const detail = await BoardUsecase.getPostDetailByPostId(
 		params.boardId as BoardId,
 		postId,
 		locals.user,
 		{
-			incrementView: shouldIncrementView
+			incrementView: shouldCountView({ request, cookies }, postId)
 		}
 	);
 
