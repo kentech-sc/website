@@ -1,8 +1,5 @@
 <script lang="ts">
 	import type { Page, SearchEntity } from '$lib/types/general.type.js';
-	import type { PostEntity } from '$lib/types/post.type.js';
-	import type { ReviewEntity } from '$lib/types/review.type.js';
-	import type { SubmissionEntity } from '$lib/types/submission.type.js';
 
 	import { resolve } from '$app/paths';
 	import PaginatedList from '$components/PaginatedList.svelte';
@@ -17,7 +14,7 @@
 	} = $props();
 </script>
 
-{#snippet ListItem(item: PostEntity | SubmissionEntity | ReviewEntity)}
+{#snippet ListItem(item: SearchEntity)}
 	{@const href =
 		'boardId' in item
 			? boardPostPath(item.boardId, item.id.toString())

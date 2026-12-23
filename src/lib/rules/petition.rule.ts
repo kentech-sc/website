@@ -5,9 +5,6 @@ import { hasCapability, isOwner } from '$lib/shared/permission.js';
 import { APP_ERROR, ok, ruleFail } from '$lib/shared/rule.js';
 import { SubmissionStatus, type SubmissionEntity } from '$lib/types/submission.type.js';
 
-export const PETITION_DURATION_DAYS = 30;
-export const PETITION_SUPPORT_THRESHOLD = 10;
-
 export function canCreatePetition(user: User): RuleResult {
 	if (hasCapability(user, 'petition.write')) return ok();
 	return ruleFail(APP_ERROR.FORBIDDEN, '청원을 작성할 권한이 없습니다.');
@@ -36,30 +33,11 @@ export function canEditPetition(petition: SubmissionEntity, user: User): RuleRes
 
 export function canSupportPetition(petition: SubmissionEntity, user: User): RuleResult {
 	if (!hasCapability(user, 'petition.sign')) {
-		return ruleFail(APP_ERROR.FORBIDDEN, '청원에 서명할 권한이 없습니다.');
+		return ruleFail(APP_ERROR.FORBIDDEN, '청원에 동의할 권한이 없습니다.');
 	}
 
 	if (isOwner(user, petition.authorId)) {
-		return ruleFail(APP_ERROR.INVALID_STATE, '본인 청원에는 서명할 수 없습니다.');
-	}
-
-	if (
-		petition.status === SubmissionStatus.Answered ||
-		petition.status === SubmissionStatus.Expired
-	) {
-		return ruleFail(APP_ERROR.INVALID_STATE, '응답되었거나 만료된 청원에는 서명할 수 없습니다.');
-	}
-
-	if (petition.supporterIds.includes(user.id)) {
-		return ruleFail(APP_ERROR.INVALID_STATE, '이미 서명한 청원입니다.');
-	}
-
-	return ok();
-}
-
-export function canCancelPetitionSupport(petition: SubmissionEntity, user: User): RuleResult {
-	if (!hasCapability(user, 'petition.sign')) {
-		return ruleFail(APP_ERROR.FORBIDDEN, '청원 서명을 취소할 권한이 없습니다.');
+		return ruleFail(APP_ERROR.INVALID_STATE, '본인 청원에는 동의할 수 없습니다.');
 	}
 
 	if (
@@ -68,12 +46,28 @@ export function canCancelPetitionSupport(petition: SubmissionEntity, user: User)
 	) {
 		return ruleFail(
 			APP_ERROR.INVALID_STATE,
-			'응답되었거나 만료된 청원은 서명을 취소할 수 없습니다.'
+			'답변이 등록되었거나 만료된 청원에는 동의할 수 없습니다.'
 		);
 	}
 
+	if (petition.supporterIds.includes(user.id)) {
+		return ruleFail(APP_ERROR.INVALID_STATE, '이미 동의한 청원입니다.');
+	}
+
+	return ok();
+}
+
+export function canCancelPetitionSupport(petition: SubmissionEntity, user: User): RuleResult {
+	if (!hasCapability(user, 'petition.sign')) {
+		return ruleFail(APP_ERROR.FORBIDDEN, '청원 동의를 취소할 권한이 없습니다.');
+	}
+
+	if (petition.status !== SubmissionStatus.Ongoing) {
+		return ruleFail(APP_ERROR.INVALID_STATE, '진행 중인 청원만 동의를 취소할 수 있습니다.');
+	}
+
 	if (!petition.supporterIds.includes(user.id)) {
-		return ruleFail(APP_ERROR.INVALID_STATE, '서명하지 않은 청원입니다.');
+		return ruleFail(APP_ERROR.INVALID_STATE, '동의하지 않은 청원입니다.');
 	}
 
 	return ok();
@@ -145,16 +139,4 @@ export function canDeleteResponse(petition: SubmissionEntity, user: User): RuleR
 
 function hasResponse(petition: SubmissionEntity): boolean {
 	return petition.responderId !== null;
-}
-
-function isExpired(petition: SubmissionEntity): boolean {
-	const durationMs = PETITION_DURATION_DAYS * 24 * 60 * 60 * 1000;
-	return petition.createdAt < new Date(Date.now() - durationMs).toISOString();
-}
-
-export function getNextStatus(petition: SubmissionEntity): SubmissionStatus {
-	if (petition.status !== SubmissionStatus.Ongoing) return petition.status;
-	if (petition.supporterIds.length >= PETITION_SUPPORT_THRESHOLD) return SubmissionStatus.Pending;
-	if (isExpired(petition)) return SubmissionStatus.Expired;
-	return SubmissionStatus.Ongoing;
 }

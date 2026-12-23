@@ -1,4 +1,4 @@
-import { and, eq, ne, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
 
 import type { SubmissionEntity, SubmissionId } from '$lib/types/submission.type.js';
 import type { UserId } from '$lib/types/user.type.js';
@@ -17,7 +17,9 @@ export async function supportSubmissionById(
 			getDatabase()
 				.select({
 					submissionId: submissions.id,
-					userId: sql<UserId>`${userId}::uuid`.as('user_id')
+					userId: sql<UserId>`${userId}::uuid`.as('user_id'),
+					// Drizzle의 insert-select는 테이블의 모든 열을 같은 순서로 요구한다.
+					createdAt: sql<string>`now()`.as('created_at')
 				})
 				.from(submissions)
 				.where(
@@ -36,7 +38,8 @@ export async function supportSubmissionById(
 
 export async function cancelSubmissionSupportById(
 	submissionId: SubmissionId,
-	userId: UserId
+	userId: UserId,
+	allowedStatuses: SubmissionEntity['status'][] = ['ongoing', 'pending', 'reviewing']
 ): Promise<SubmissionEntity | null> {
 	const deleted = await getDatabase()
 		.delete(submissionSupports)
@@ -47,7 +50,7 @@ export async function cancelSubmissionSupportById(
 				sql`exists (
 					select 1 from ${submissions}
 					where ${submissions.id} = ${submissionId}
-						and ${submissions.status} not in ('answered', 'expired')
+						and ${inArray(submissions.status, allowedStatuses)}
 				)`
 			)
 		)

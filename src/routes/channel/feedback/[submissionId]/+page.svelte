@@ -17,7 +17,7 @@
 <section class="page">
 	<SubmissionHeader mode="feedback" pageType="detail" />
 
-	<SubmissionArticle {submission} user={data.user} permissions={data.permissions} />
+	<SubmissionArticle {submission} permissions={data.permissions} />
 	<FileList {fileMetas} isEditing={false} />
 	<SubmissionWorkflow {submission} permissions={data.permissions} />
 	<SubmissionResponse {submission} permissions={data.permissions} listHref="/channel/feedback" />

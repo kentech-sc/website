@@ -12,7 +12,6 @@
 	import DOMPurify from 'isomorphic-dompurify';
 
 	import type { Submission, SubmissionPermissions } from '$lib/types/submission.type.js';
-	import type { User } from '$lib/types/user.type.js';
 
 	import { resolve } from '$app/paths';
 	import ArticleHeader from '$components/ArticleHeader.svelte';
@@ -27,17 +26,20 @@
 
 	let {
 		submission,
-		user,
-		permissions
-	}: { submission: Submission; user: User; permissions: SubmissionPermissions } = $props();
+		permissions,
+		supportHint
+	}: {
+		submission: Submission;
+		permissions: SubmissionPermissions;
+		/** 동의·공감 버튼 옆에 보여 줄 안내 */
+		supportHint?: string;
+	} = $props();
 
-	let supported = $derived<boolean>(submission.supporterIds.includes(user.id));
+	const supported = $derived(submission.isSupported);
 	const listHref = $derived(
 		submission.kind === SubmissionKind.Petition ? '/channel/petitions' : '/channel/feedback'
 	);
-	const supportLabel = $derived(
-		submission.kind === SubmissionKind.Petition ? '동의해요' : '공감해요'
-	);
+	const supportLabel = $derived(submission.kind === SubmissionKind.Petition ? '동의' : '공감해요');
 	const statusLabel = $derived(getSubmissionStatusLabel(submission.kind, submission.status));
 	const editHref = $derived(
 		submission.kind === SubmissionKind.Petition
@@ -69,24 +71,34 @@
 				/>
 			{/if}
 			{#if submission.kind !== SubmissionKind.Petition}
-				<span>{submission.supporterIds.length}</span>
+				<span>{submission.supportCount}</span>
 			{:else if supported}
-				<span>취소하기</span>
+				<span>{supportLabel} 취소</span>
 			{:else}
 				<span>{supportLabel}</span>
 			{/if}
 		</InlineActionForm>
 	{:else}
-		<div class="ui-button" aria-disabled="true" aria-label={`${supportLabel} 불가`}>
+		<div
+			class="ui-button"
+			aria-disabled="true"
+			aria-label={supported ? `${supportLabel} 완료` : `${supportLabel} 불가`}
+		>
 			{#if submission.kind === SubmissionKind.Petition}
-				<PenTool size="1rem" color="var(--secondary)" fill="transparent" />
+				<PenTool
+					size="1rem"
+					color="var(--secondary)"
+					fill={supported ? 'skyblue' : 'transparent'}
+				/>
 			{:else}
 				<ThumbsUp size="1rem" color="var(--secondary)" fill="transparent" />
 			{/if}
 			<span>
 				{submission.kind === SubmissionKind.Petition
-					? supportLabel
-					: submission.supporterIds.length}
+					? supported
+						? '동의함'
+						: supportLabel
+					: submission.supportCount}
 			</span>
 		</div>
 	{/if}
@@ -103,6 +115,9 @@
 			actionName="deleteSubmission"
 			buttonLabel="삭제"
 			buttonClass="ui-button is-icon is-danger"
+			confirmMessage={submission.kind === SubmissionKind.Petition
+				? '이 청원을 삭제할까요? 되돌릴 수 없습니다.'
+				: undefined}
 			hiddenFields={[{ name: 'submission-id', value: submission.id }]}
 			policy={{ kind: 'detail', notFoundRedirectTo: listHref }}
 		>
@@ -133,7 +148,7 @@
 				{:else}
 					<ThumbsUp size="0.8rem" />
 				{/if}
-				{submission.supporterIds.length}
+				{submission.supportCount}
 			</span>
 			{#if submission.kind !== SubmissionKind.Petition}
 				<span
@@ -153,7 +168,10 @@
 	</ArticleHeader>
 	<!-- eslint-disable svelte/no-at-html-tags -->
 	<pre class="nmu">{@html DOMPurify.sanitize(submission.content)}</pre>
-	<footer>{@render SupportButton()}</footer>
+	<footer>
+		{@render SupportButton()}
+		{#if supportHint}<p>{supportHint}</p>{/if}
+	</footer>
 </article>
 
 <style lang="scss">
@@ -165,7 +183,16 @@
 
 	footer {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem 0.6rem;
 		margin: 0.6rem 0 0.2rem;
+
+		p {
+			color: var(--gray-text);
+			font-size: 0.7rem;
+			word-break: keep-all;
+		}
 	}
 
 	.submission-category {
