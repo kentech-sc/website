@@ -11,7 +11,7 @@ export const GET = async ({ request }) => {
 	}
 
 	try {
-		const deletedCount = await FileMetaService.cleanupOrphanedFilesAsSystem(ORPHAN_AGE_HOURS);
+		const deletedCount = await FileMetaService.cleanupOrphanedFiles(ORPHAN_AGE_HOURS);
 		return json({ ok: true, deletedCount, olderThanHours: ORPHAN_AGE_HOURS });
 	} catch (error) {
 		console.error('Scheduled orphaned file cleanup failed.', error);

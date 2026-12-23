@@ -44,16 +44,6 @@ export function dedupeEntries(entries: ScheduleEntry[]): ScheduleEntry[] {
 	return result;
 }
 
-/** 하루짜리인지 기간짜리인지. 기간 일정은 화면에서 따로 다룬다. */
-export function isSpan(entry: ScheduleEntry): boolean {
-	return entry.startDay !== entry.endDay;
-}
-
-/** 해당 날짜에 걸치는 일정. 기간 일정은 시작~종료 사이 모든 날에 걸린다. */
-export function entriesOn(entries: ScheduleEntry[], dayKey: string): ScheduleEntry[] {
-	return entries.filter((entry) => entry.startDay <= dayKey && dayKey <= entry.endDay);
-}
-
 /** 주어진 구간과 하루라도 겹치는 일정. */
 export function entriesInRange(
 	entries: ScheduleEntry[],

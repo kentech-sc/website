@@ -297,8 +297,6 @@ export async function recordRecyclingChoice(
 	if (!('item' in state) || state.token !== token) {
 		throw new AppError(APP_ERROR.CONFLICT, '이미 처리되었거나 유효하지 않은 선택');
 	}
-	// Legacy sessions only stored an index into the previous question pool.
-	if (!Array.isArray(state.item)) throw invalidRun();
 	const [previousName] = state.item;
 	const elapsed = receivedAt - Date.parse(startedAt);
 	if (elapsed > RECYCLING_DURATION_MS + NETWORK_GRACE_MS) {
@@ -354,7 +352,7 @@ export async function revealGameAnswer(runId: string, user: User) {
 	let answer: { notes: number[] } | { name: string; label: string } | null = null;
 	if (session.game === 'pitch' && 'pitchCleared' in state) {
 		answer = { notes: getPitchAnswer(session.seed, state.pitchCleared) };
-	} else if (session.game === 'recycling' && 'item' in state && Array.isArray(state.item)) {
+	} else if (session.game === 'recycling' && 'item' in state) {
 		answer = { name: state.item[0], label: getRecyclingAnswer(state.item).label };
 	}
 	if (!answer) throw new AppError(APP_ERROR.BAD_REQUEST, '정답을 확인할 수 없는 게임');

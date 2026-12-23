@@ -3,7 +3,6 @@ import type { User, UserGroup, UserId } from '$lib/types/user.type.js';
 import { AppError } from '$lib/server/errors.js';
 import * as Push from '$lib/server/push.js';
 import * as BannerService from '$lib/services/banner.service.js';
-import * as FileMetaService from '$lib/services/file-meta.service.js';
 import * as UserService from '$lib/services/user.service.js';
 import { hasCapability } from '$lib/shared/permission.js';
 import { APP_ERROR } from '$lib/shared/rule.js';
@@ -14,7 +13,6 @@ export function getAdminPermissions(user: User) {
 		canManageOfferings: hasCapability(user, 'course.manage'),
 		canSendPush: hasCapability(user, 'push.send'),
 		canManageBanner: hasCapability(user, 'banner.manage'),
-		canCleanup: hasCapability(user, 'system.cleanup'),
 		canManageEvent: hasCapability(user, 'event.manage')
 	};
 }
@@ -74,8 +72,4 @@ export async function blockUserById(userId: UserId, operator: User, duration: nu
 
 export async function unblockUserById(userId: UserId, operator: User) {
 	return await UserService.unblockUserById(userId, operator);
-}
-
-export async function cleanup(hours: number, user: User) {
-	return await FileMetaService.cleanupOrphanedFiles(hours, user);
 }

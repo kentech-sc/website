@@ -28,8 +28,7 @@ export type Capability =
 	| 'push.send'
 	| 'banner.manage'
 	| 'meetup.use'
-	| 'event.manage'
-	| 'system.cleanup';
+	| 'event.manage';
 
 export type AppErrorCode =
 	| 'BAD_REQUEST'

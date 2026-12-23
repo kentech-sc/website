@@ -9,7 +9,6 @@ export const UserGroup = {
 export type UserGroup = (typeof UserGroup)[keyof typeof UserGroup];
 
 export const AuthorNameMode = {
-	Email: 'email',
 	RealName: 'realName',
 	Nickname: 'nickname',
 	Anonymous: 'anonymous'

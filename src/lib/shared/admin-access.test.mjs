@@ -8,12 +8,11 @@ const noPermissions = {
 	canManageOfferings: false,
 	canManageEvent: false,
 	canSendPush: false,
-	canManageBanner: false,
-	canCleanup: false
+	canManageBanner: false
 };
-test('관리 권한이 없거나 표시되지 않는 정리 권한만 있으면 관리 메뉴가 없다', () => {
+test('관리 권한이 없으면 관리 메뉴가 없다', () => {
 	assert.deepEqual(getAdminModules(noPermissions), []);
-	assert.equal(canAccessAdmin({ ...noPermissions, canCleanup: true }), false);
+	assert.equal(canAccessAdmin(noPermissions), false);
 });
 test('이벤트 관리자와 강의 관리자는 각자 허용된 페이지에만 접근한다', () => {
 	assert.deepEqual(getAdminModules({ ...noPermissions, canManageEvent: true }), ['events']);

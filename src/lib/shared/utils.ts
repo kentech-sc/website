@@ -94,8 +94,6 @@ export function createDisplayName(
 		}
 		case 'nickname':
 			return user.nickname;
-		case 'email':
-			return user.email;
 		default:
 			return user.nickname;
 	}
