@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, isNull, or, sql } from 'drizzle-orm';
 
 import { asEntity, firstOrNull } from './repository.utils.js';
 
@@ -26,7 +26,7 @@ export async function findMeetup(id: MeetupId): Promise<Meetup | null> {
 	return asEntity<Meetup | null>(firstOrNull(rows));
 }
 
-/** 먼저 응답한 사람부터. */
+/** 먼저 응답한 사람부터. 탈퇴한 사람의 응답은 뺀다. */
 export async function findMeetupResponses(meetupId: MeetupId): Promise<MeetupResponse[]> {
 	return await getDatabase()
 		.select({
@@ -37,7 +37,7 @@ export async function findMeetupResponses(meetupId: MeetupId): Promise<MeetupRes
 		})
 		.from(meetupResponses)
 		.innerJoin(users, eq(users.id, meetupResponses.userId))
-		.where(eq(meetupResponses.meetupId, meetupId))
+		.where(and(eq(meetupResponses.meetupId, meetupId), isNull(users.deletedAt)))
 		.orderBy(asc(meetupResponses.createdAt));
 }
 
@@ -63,6 +63,10 @@ export async function deleteMeetupResponse(meetupId: MeetupId, userId: UserId): 
 	return rows.length > 0;
 }
 
+export async function deleteUserMeetupResponses(userId: UserId): Promise<void> {
+	await getDatabase().delete(meetupResponses).where(eq(meetupResponses.userId, userId));
+}
+
 /** 내가 만들었거나 응답한 일정. 최근에 만든 것부터. */
 export async function findUserMeetups(userId: UserId): Promise<MeetupSummary[]> {
 	const db = getDatabase();
@@ -78,7 +82,7 @@ export async function findUserMeetups(userId: UserId): Promise<MeetupSummary[]> 
 			title: meetups.title,
 			mode: meetups.mode,
 			days: meetups.days,
-			responseCount: sql<number>`(select count(*)::int from ${meetupResponses} where ${meetupResponses.meetupId} = ${meetups.id})`,
+			responseCount: sql<number>`(select count(*)::int from ${meetupResponses} where ${meetupResponses.meetupId} = ${meetups.id} and ${meetupResponses.userId} in (select ${users.id} from ${users} where ${users.deletedAt} is null))`,
 			createdAt: meetups.createdAt
 		})
 		.from(meetups)

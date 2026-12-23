@@ -14,7 +14,7 @@ import type { User, UserId } from '$lib/types/user.type.js';
 import * as EventRepository from '$lib/repositories/event.repository.js';
 import * as UserRepository from '$lib/repositories/user.repository.js';
 import * as EventRule from '$lib/rules/event.rule.js';
-import { AppError, assertRule } from '$lib/server/errors.js';
+import { AppError, assertRule, isDuplicateKeyError } from '$lib/server/errors.js';
 import { assertUuid } from '$lib/server/id.js';
 import { CURRENT_EVENT_SLUG, getEventPhase, getTicketIssuancePhase } from '$lib/shared/event.js';
 import { PINBALL_ENGINE_VERSION } from '$lib/shared/pinball/engine.js';
@@ -30,17 +30,6 @@ function pickOutcome(): PinballOutcome {
 function pickSeed(outcome: PinballOutcome): string {
 	const seeds = SEED_POOL[outcome];
 	return seeds[randomInt(seeds.length)];
-}
-
-function isUniqueViolationOf(error: unknown, constraint: string): boolean {
-	const candidates = [error, (error as { cause?: unknown } | null)?.cause];
-	return candidates.some(
-		(candidate) =>
-			typeof candidate === 'object' &&
-			candidate !== null &&
-			(candidate as { code?: unknown }).code === '23505' &&
-			(candidate as { constraint?: unknown }).constraint === constraint
-	);
 }
 
 export async function getCurrentEvent(): Promise<EventEntity> {
@@ -118,7 +107,7 @@ export async function play(user: User, nowIso: string): Promise<EventPlayEntity>
 			engineVersion: PINBALL_ENGINE_VERSION
 		});
 	} catch (error) {
-		if (isUniqueViolationOf(error, ACTIVE_WIN_CONSTRAINT)) {
+		if (isDuplicateKeyError(error, ACTIVE_WIN_CONSTRAINT)) {
 			throw new AppError(APP_ERROR.CONFLICT, '이미 당첨되었습니다.');
 		}
 		throw error;

@@ -6,6 +6,7 @@ import { AppError, assertRule } from '$lib/server/errors.js';
 import { isUserGender, isUserHouse } from '$lib/shared/laundry.js';
 import { APP_ERROR } from '$lib/shared/rule.js';
 import { createDisplayName } from '$lib/shared/utils.js';
+import { WITHDRAWN_IDENTITY_RETENTION_MONTHS } from '$lib/shared/withdrawal.js';
 import {
 	AuthorNameMode,
 	UserGroup,
@@ -60,6 +61,7 @@ export async function findUserAdminOptions(): Promise<UserAdminOption[]> {
 export async function signupUser(profile: Profile): Promise<User> {
 	const existingUser = await findUserByIdentity(profile.issuer, profile.subject);
 	assertRule(UserRule.canSignup(existingUser));
+	if (existingUser) await UserRepository.releaseIdentities(existingUser.id);
 
 	const nicknameBase = profile.email.split('@')[0];
 	const nickname =
@@ -163,6 +165,10 @@ export async function deleteUser(operator: User): Promise<void> {
 
 	const isDeleted = await UserRepository.deleteUserById(target.id);
 	if (!isDeleted) throw new AppError(APP_ERROR.NOT_FOUND, '존재하지 않는 사용자입니다.');
+}
+
+export async function purgeWithdrawnIdentities(): Promise<number> {
+	return await UserRepository.deleteWithdrawnIdentities(WITHDRAWN_IDENTITY_RETENTION_MONTHS);
 }
 
 /** 익명으로 쓴 항목에만 받은 순서대로 번호를 매긴다. 다른 표시 방식으로 쓴 사람은 번호에서 드러나지 않는다. */

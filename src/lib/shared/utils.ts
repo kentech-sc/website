@@ -62,6 +62,18 @@ export function formatRelativeDate(date: Date | string): string {
 
 const ANONYMOUS_NAME = '익명의 켄텍인';
 
+/** 구글 계정 이름에서 '/' 뒤와, 이름에 붙은 학교·학부 이름을 떼어 실명만 남긴다. */
+export function getRealNameFromGoogleName(googleName: string): string {
+	const name = googleName.split('/')[0].trim();
+	const realName = name
+		.replace(/^KENTECH\s*/i, '')
+		.replace(/\s*에너지공학부.*$/, '')
+		// '홍길동I에너지공학부'처럼 구분선 대신 쓴 글자
+		.replace(/(?<=[가-힣])\s*[Il|]$/, '')
+		.trim();
+	return realName || name;
+}
+
 export function createDisplayName(
 	user: User,
 	authorNameMode: AuthorNameMode,

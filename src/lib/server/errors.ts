@@ -21,14 +21,17 @@ export class AppError extends Error {
 	}
 }
 
-export function isDuplicateKeyError(error: unknown): boolean {
-	return (
-		typeof error === 'object' &&
-		error !== null &&
-		'code' in error &&
-		typeof error.code === 'string' &&
-		error.code === '23505'
-	);
+/** Drizzle은 DB 오류를 감싸 던지므로 `cause`까지 확인한다. */
+export function isDuplicateKeyError(error: unknown, constraint?: string): boolean {
+	const candidates = [error, (error as { cause?: unknown } | null | undefined)?.cause];
+	return candidates.some((candidate) => {
+		if (typeof candidate !== 'object' || candidate === null) return false;
+		const databaseError = candidate as { code?: unknown; constraint?: unknown };
+		return (
+			databaseError.code === '23505' &&
+			(constraint === undefined || databaseError.constraint === constraint)
+		);
+	});
 }
 
 export function assertRule(result: RuleResult): void {

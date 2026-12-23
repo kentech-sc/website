@@ -1,16 +1,12 @@
 import { json } from '@sveltejs/kit';
 
-import { env as privateEnv } from '$env/dynamic/private';
+import { isAuthorizedCronRequest } from '$lib/server/cron.js';
 import * as FileMetaService from '$lib/services/file-meta.service.js';
 
 const ORPHAN_AGE_HOURS = 24;
 
-function isAuthorizedCronRequest(request: Request): boolean {
-	return request.headers.get('authorization') === `Bearer ${privateEnv.CRON_SECRET}`;
-}
-
 export const GET = async ({ request }) => {
-	if (!privateEnv.CRON_SECRET || !isAuthorizedCronRequest(request)) {
+	if (!isAuthorizedCronRequest(request)) {
 		return json({ message: '허용되지 않은 요청입니다.' }, { status: 401 });
 	}
 

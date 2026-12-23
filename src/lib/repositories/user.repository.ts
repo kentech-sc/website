@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 
 import { asEntity, firstOrNull } from './repository.utils.js';
 
@@ -168,6 +168,30 @@ export async function updateIdentityEmail(
 		.update(userIdentities)
 		.set({ emailAtLogin, updatedAt: sql`now()` })
 		.where(and(eq(userIdentities.issuer, issuer), eq(userIdentities.subject, subject)));
+}
+
+/**
+ * 탈퇴한 계정의 로그인 정보에 탈퇴 표시를 붙여, 같은 구글 계정으로 새로 가입할 수 있게 한다.
+ * 부정 이용을 확인할 수 있도록 보관 기간이 끝날 때까지 지우지는 않는다.
+ */
+export async function releaseIdentities(userId: UserId): Promise<void> {
+	await getDatabase()
+		.update(userIdentities)
+		.set({ issuer: `withdrawn:${userId}`, updatedAt: sql`now()` })
+		.where(eq(userIdentities.userId, userId));
+}
+
+/** 탈퇴한 지 보관 기간이 지난 계정의 로그인 정보(구글 식별번호, 이메일)를 영구 삭제한다. */
+export async function deleteWithdrawnIdentities(retentionMonths: number): Promise<number> {
+	const expiredUserIds = getDatabase()
+		.select({ id: users.id })
+		.from(users)
+		.where(lte(users.deletedAt, sql`now() - make_interval(months => ${retentionMonths}::int)`));
+	const rows = await getDatabase()
+		.delete(userIdentities)
+		.where(inArray(userIdentities.userId, expiredUserIds))
+		.returning({ id: userIdentities.id });
+	return rows.length;
 }
 
 export async function deleteUserById(userId: UserId): Promise<boolean> {

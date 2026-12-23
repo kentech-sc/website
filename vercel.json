@@ -16,6 +16,10 @@
 		{
 			"path": "/api/cron/files/cleanup",
 			"schedule": "0 18 * * *"
+		},
+		{
+			"path": "/api/cron/users/cleanup",
+			"schedule": "30 18 * * *"
 		}
 	]
 }
