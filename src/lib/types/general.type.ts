@@ -106,4 +106,4 @@ export interface Page<T> {
 
 export type FilePresence = Record<string, { hasImage: boolean; hasFile: boolean }>;
 
-export type SearchEntity = PostEntity | ReviewEntity | SubmissionEntity;
+export type SearchEntity = PostEntity | ReviewEntity | Omit<SubmissionEntity, 'supporterIds'>;

@@ -12,7 +12,6 @@ import { hasCapability } from '$lib/shared/permission.js';
 import { SubmissionKind } from '$lib/types/submission.type.js';
 import { AuthorNameMode, type User } from '$lib/types/user.type.js';
 import {
-	attachSubmissionNames,
 	findSubmissionUserMap,
 	getSubmissionLogSnapshot,
 	getSupporterNames,
@@ -21,7 +20,8 @@ import {
 	recordResponseEdit,
 	recordSubmissionCreate,
 	recordSubmissionDelete,
-	recordSubmissionEdit
+	recordSubmissionEdit,
+	toSubmissionViews
 } from '$lib/usecase/submission.usecase.js';
 
 export async function getPetitionPage(page: number, user: User) {
@@ -33,10 +33,10 @@ export async function getPetitionPage(page: number, user: User) {
 		findSubmissionUserMap(petitionPage.items),
 		FileMetaService.getFilePresenceByArticleIds(petitionPage.items.map((petition) => petition.id))
 	]);
-	petitionPage.items = attachSubmissionNames(petitionPage.items, userIdToUser);
+	const items = toSubmissionViews(petitionPage.items, userIdToUser, user.id);
 
 	return {
-		petitionPage: petitionPage as Page<Submission>,
+		petitionPage: { ...petitionPage, items } as Page<Submission>,
 		filePresence: filePresence as FilePresence,
 		canCreatePetition: hasCapability(user, 'petition.write')
 	};
@@ -55,14 +55,14 @@ export async function getPetitionDetail(
 		findSubmissionUserMap([petitionRaw], petitionRaw.supporterIds),
 		FileMetaService.getFileMetasByArticleId(petitionId)
 	]);
-	const [petition] = attachSubmissionNames([petitionRaw], userIdToUser);
+	const [petition] = toSubmissionViews([petitionRaw], userIdToUser, user.id);
 	const supporterNames = getSupporterNames(petitionRaw, userIdToUser);
 
 	return {
 		petition,
 		supporterNames,
 		files,
-		permissions: PetitionService.getPetitionPermissions(petition, user)
+		permissions: PetitionService.getPetitionPermissions(petitionRaw, user)
 	};
 }
 

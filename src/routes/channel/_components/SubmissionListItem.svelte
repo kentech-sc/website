@@ -59,7 +59,7 @@
 				</span>
 			{/if}
 			· 조회 {submission.viewCount} · {supportLabel}
-			{submission.supporterIds.length}
+			{submission.supportCount}
 		</span>
 		<time datetime={submission.createdAt}>{formatRelativeDate(submission.createdAt)}</time>
 	</footer>

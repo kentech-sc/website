@@ -15,8 +15,9 @@ import { AppError, assertRule } from '$lib/server/errors.js';
 import { assertUuid } from '$lib/server/id.js';
 import { createPage } from '$lib/shared/paginate.js';
 import { hasCapability } from '$lib/shared/permission.js';
+import { resolvePetitionStatus } from '$lib/shared/petition.js';
 import { APP_ERROR } from '$lib/shared/rule.js';
-import { SubmissionKind } from '$lib/types/submission.type.js';
+import { SubmissionKind, SubmissionStatus } from '$lib/types/submission.type.js';
 
 export function getPetitionPermissions(petition: SubmissionEntity, user: User) {
 	return {
@@ -67,11 +68,15 @@ export async function getPetitionPage(limit = 10, skip = 0): Promise<Page<Submis
 		SubmissionRepository.findRecentSubmissions([SubmissionKind.Petition], limit, skip),
 		SubmissionRepository.countSubmissions([SubmissionKind.Petition])
 	]);
-	return createPage<SubmissionEntity>(result, totalCount, limit, skip);
+	return createPage<SubmissionEntity>(result.map(withCurrentStatus), totalCount, limit, skip);
 }
 
 export async function getPetitionPreviews(limit = 5): Promise<SubmissionPreview[]> {
-	return await SubmissionRepository.findRecentSubmissionPreviews([SubmissionKind.Petition], limit);
+	const previews = await SubmissionRepository.findRecentSubmissionPreviews(
+		[SubmissionKind.Petition],
+		limit
+	);
+	return previews.map((preview) => ({ ...preview, status: resolvePetitionStatus(preview) }));
 }
 
 export async function deletePetitionById(
@@ -112,10 +117,11 @@ export async function supportPetitionById(
 		user.id
 	);
 	if (!updatedPetition) {
-		throw new AppError(APP_ERROR.INVALID_STATE, '청원 상태가 변경되어 서명할 수 없습니다.');
+		throw new AppError(APP_ERROR.INVALID_STATE, '청원 상태가 변경되어 동의할 수 없습니다.');
 	}
 
-	return updatedPetition;
+	// 마지막 동의로 인원을 채웠다면 곧바로 검토 대기로 바꿔 취소를 막는다.
+	return await refreshStatusByPetition(updatedPetition);
 }
 
 export async function cancelPetitionSupportById(
@@ -127,10 +133,11 @@ export async function cancelPetitionSupportById(
 
 	const updatedPetition = await SubmissionSupportRepository.cancelSubmissionSupportById(
 		petitionId,
-		user.id
+		user.id,
+		[SubmissionStatus.Ongoing]
 	);
 	if (!updatedPetition) {
-		throw new AppError(APP_ERROR.INVALID_STATE, '청원 상태가 변경되어 서명을 취소할 수 없습니다.');
+		throw new AppError(APP_ERROR.INVALID_STATE, '청원 상태가 변경되어 동의를 취소할 수 없습니다.');
 	}
 
 	return updatedPetition;
@@ -232,8 +239,14 @@ export async function deleteResponseById(
 	return updatedPetition;
 }
 
+/** 목록처럼 여러 건을 읽을 때는 DB에 쓰지 않고 표시할 상태만 맞춘다. */
+function withCurrentStatus<T extends SubmissionEntity>(petition: T): T {
+	const supportCount = petition.supporterIds.length;
+	return { ...petition, status: resolvePetitionStatus({ ...petition, supportCount }) };
+}
+
 async function refreshStatusByPetition(petition: SubmissionEntity): Promise<SubmissionEntity> {
-	const nextStatus = PetitionRule.getNextStatus(petition);
+	const nextStatus = withCurrentStatus(petition).status;
 	if (nextStatus === petition.status) return petition;
 
 	const refreshedPetition = await SubmissionSupportRepository.refreshSubmissionStatusById(
@@ -254,12 +267,13 @@ export async function searchPetitionsByQuery(
 	limit = 10,
 	skip = 0
 ): Promise<Array<SubmissionEntity & { searchScore?: number }>> {
-	return await SubmissionRepository.searchSubmissionsByQuery(
+	const petitions = await SubmissionRepository.searchSubmissionsByQuery(
 		query,
 		[SubmissionKind.Petition],
 		limit,
 		skip
 	);
+	return petitions.map(withCurrentStatus);
 }
 
 export async function countPetitionsByQuery(query: string): Promise<number> {

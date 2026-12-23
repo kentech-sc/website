@@ -14,7 +14,6 @@ import * as FileMetaService from '$lib/services/file-meta.service.js';
 import * as ThrottleService from '$lib/services/throttle.service.js';
 import { hasCapability } from '$lib/shared/permission.js';
 import {
-	attachSubmissionNames,
 	findSubmissionUserMap,
 	getSubmissionLogSnapshot,
 	recordResponseCreate,
@@ -22,7 +21,8 @@ import {
 	recordResponseEdit,
 	recordSubmissionCreate,
 	recordSubmissionDelete,
-	recordSubmissionEdit
+	recordSubmissionEdit,
+	toSubmissionViews
 } from '$lib/usecase/submission.usecase.js';
 
 export async function getFeedbackPage(page: number, user: User) {
@@ -32,10 +32,10 @@ export async function getFeedbackPage(page: number, user: User) {
 		findSubmissionUserMap(submissionPage.items),
 		FileMetaService.getFilePresenceByArticleIds(submissionPage.items.map(({ id }) => id))
 	]);
-	submissionPage.items = attachSubmissionNames(submissionPage.items, userMap);
+	const items = toSubmissionViews(submissionPage.items, userMap, user.id);
 
 	return {
-		submissionPage: submissionPage as Page<Submission>,
+		submissionPage: { ...submissionPage, items } as Page<Submission>,
 		filePresence: filePresence as FilePresence,
 		canCreateFeedback: hasCapability(user, 'feedback.write')
 	};
@@ -54,11 +54,11 @@ export async function getFeedbackDetail(
 		findSubmissionUserMap([raw]),
 		FileMetaService.getFileMetasByArticleId(submissionId)
 	]);
-	const [submission] = attachSubmissionNames([raw], userMap);
+	const [submission] = toSubmissionViews([raw], userMap, user.id);
 	return {
 		submission,
 		files,
-		permissions: FeedbackService.getFeedbackPermissions(submission, user)
+		permissions: FeedbackService.getFeedbackPermissions(raw, user)
 	};
 }
 

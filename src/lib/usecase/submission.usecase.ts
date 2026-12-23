@@ -26,18 +26,21 @@ export async function findSubmissionUserMap(
 	return await UserService.findUserMapByIds(collectUserIds(submissions, extraUserIds));
 }
 
-export function attachSubmissionNames(
+export function toSubmissionViews(
 	submissions: SubmissionEntity[],
-	userIdToUser: Map<string, User>
+	userIdToUser: Map<string, User>,
+	viewerId: UserId
 ): Submission[] {
-	return submissions.map((submission) => {
+	return submissions.map(({ supporterIds, ...submission }) => {
 		const author = userIdToUser.get(submission.authorId);
 		const responder = submission.responderId ? userIdToUser.get(submission.responderId) : undefined;
 
 		return {
 			...submission,
 			authorName: author ? createDisplayName(author, submission.authorNameMode) : null,
-			responderName: responder ? createDisplayName(responder, AuthorNameMode.RealName) : null
+			responderName: responder ? createDisplayName(responder, AuthorNameMode.RealName) : null,
+			supportCount: supporterIds.length,
+			isSupported: supporterIds.includes(viewerId)
 		};
 	});
 }

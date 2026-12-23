@@ -13,6 +13,11 @@ export function getPlainTextFromHtml(html: string): string {
 		.trim();
 }
 
+/** 편집기는 비어 있어도 '<p></p>'를 보내므로, 글자나 이미지가 있는지로 판단한다. */
+export function isBlankHtml(html: string): boolean {
+	return getPlainTextFromHtml(html) === '' && !/<img\b/i.test(html);
+}
+
 export function formatDate(
 	date: Date | string,
 	type: 'date' | 'datetime' | 'time' | 'datetime-iso' | 'date-iso' = 'datetime'

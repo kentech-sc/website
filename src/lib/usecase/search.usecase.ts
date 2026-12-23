@@ -7,8 +7,11 @@ import * as PostService from '$lib/services/post.service.js';
 import * as ReviewService from '$lib/services/review.service.js';
 import { createPage } from '$lib/shared/paginate.js';
 
-function omitSearchScore(result: SearchEntity & { searchScore?: number }): SearchEntity {
-	const { searchScore: _searchScore, ...entity } = result;
+/** 정렬에만 쓰는 점수와 동의·공감한 사람의 ID는 화면에 보내지 않는다. */
+function toSearchView(
+	result: SearchEntity & { searchScore?: number; supporterIds?: string[] }
+): SearchEntity {
+	const { searchScore: _searchScore, supporterIds: _supporterIds, ...entity } = result;
 	return entity as SearchEntity;
 }
 
@@ -57,7 +60,7 @@ export async function search(
 		return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
 	});
 
-	const items = mergedResults.slice(skip, skip + limit).map(omitSearchScore);
+	const items = mergedResults.slice(skip, skip + limit).map(toSearchView);
 	const totalCount = postCount + reviewCount + petitionCount + feedbackCount;
 
 	return createPage<SearchEntity>(items, totalCount, limit, skip);
