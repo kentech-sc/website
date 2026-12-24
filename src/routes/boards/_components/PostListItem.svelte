@@ -17,7 +17,11 @@
 	</header>
 	<footer>
 		<span>{post.displayName} · 조회 {post.viewCount} · 좋아요 {post.likeCount}</span>
-		<time datetime={post.createdAt}>{formatRelativeDate(post.createdAt)}</time>
+		<time datetime={post.lastEditedAt ?? post.createdAt}
+			>{formatRelativeDate(post.lastEditedAt ?? post.createdAt)}{post.lastEditedAt
+				? ' 수정'
+				: ''}</time
+		>
 	</footer>
 </a>
 

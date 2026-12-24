@@ -1,3 +1,4 @@
+import type { ClubId } from '$lib/types/club.type.js';
 import type {
 	FileId,
 	FileMeta,
@@ -29,6 +30,14 @@ export async function getFileMetasByArticleId(
 ): Promise<FileMeta[]> {
 	const fileMetas = await FileMetaRepository.findFileMetasByArticleId(articleId);
 	return fileMetas.map((fileMeta) => toFileMeta(fileMeta));
+}
+
+export async function getFileMetasByClubId(clubId: ClubId): Promise<FileMeta[]> {
+	return (await FileMetaRepository.findFileMetasByClubId(clubId)).map(toFileMeta);
+}
+
+export async function replaceClubFiles(clubId: ClubId, fileIds: FileId[]): Promise<void> {
+	await FileMetaRepository.replaceClubFiles(clubId, fileIds);
 }
 
 export async function getFilePresenceByArticleIds(

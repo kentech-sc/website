@@ -1735,6 +1735,208 @@
 			},
 			"isRLSEnabled": true
 		},
+		"community.club_files": {
+			"name": "club_files",
+			"schema": "community",
+			"columns": {
+				"club_id": {
+					"name": "club_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"file_id": {
+					"name": "file_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"club_files_club_id_clubs_id_fk": {
+					"name": "club_files_club_id_clubs_id_fk",
+					"tableFrom": "club_files",
+					"tableTo": "clubs",
+					"schemaTo": "community",
+					"columnsFrom": ["club_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"club_files_file_id_file_metas_id_fk": {
+					"name": "club_files_file_id_file_metas_id_fk",
+					"tableFrom": "club_files",
+					"tableTo": "file_metas",
+					"schemaTo": "app",
+					"columnsFrom": ["file_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"club_files_club_id_file_id_pk": {
+					"name": "club_files_club_id_file_id_pk",
+					"columns": ["club_id", "file_id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": true
+		},
+		"community.club_officers": {
+			"name": "club_officers",
+			"schema": "community",
+			"columns": {
+				"role": {
+					"name": "role",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"club_officers_user_id_users_id_fk": {
+					"name": "club_officers_user_id_users_id_fk",
+					"tableFrom": "club_officers",
+					"tableTo": "users",
+					"schemaTo": "app",
+					"columnsFrom": ["user_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {
+				"club_officers_role_check": {
+					"name": "club_officers_role_check",
+					"value": "\"community\".\"club_officers\".\"role\" = 'president'"
+				}
+			},
+			"isRLSEnabled": true
+		},
+		"community.clubs": {
+			"name": "clubs",
+			"schema": "community",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"name": {
+					"name": "name",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"category": {
+					"name": "category",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'etc'"
+				},
+				"summary": {
+					"name": "summary",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"content": {
+					"name": "content",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"leader_id": {
+					"name": "leader_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"active": {
+					"name": "active",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"clubs_leader_id_users_id_fk": {
+					"name": "clubs_leader_id_users_id_fk",
+					"tableFrom": "clubs",
+					"tableTo": "users",
+					"schemaTo": "app",
+					"columnsFrom": ["leader_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {
+				"clubs_name_unique": {
+					"name": "clubs_name_unique",
+					"nullsNotDistinct": false,
+					"columns": ["name"]
+				}
+			},
+			"policies": {},
+			"checkConstraints": {
+				"clubs_category_check": {
+					"name": "clubs_category_check",
+					"value": "\"community\".\"clubs\".\"category\" in ('academic', 'sports', 'music', 'hobby', 'service', 'etc')"
+				}
+			},
+			"isRLSEnabled": true
+		},
 		"community.comments": {
 			"name": "comments",
 			"schema": "community",

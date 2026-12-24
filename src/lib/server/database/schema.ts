@@ -21,6 +21,9 @@ import {
 	throttles
 } from './app.schema.js';
 import {
+	clubFiles,
+	clubOfficers,
+	clubs,
 	comments,
 	postFiles,
 	postLikes,
@@ -59,6 +62,9 @@ export * from './user.schema.js';
 	timetables,
 	timetableItems,
 	posts,
+	clubs,
+	clubFiles,
+	clubOfficers,
 	postLikes,
 	comments,
 	submissions,

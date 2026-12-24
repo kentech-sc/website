@@ -28,6 +28,8 @@ export type Post = Omit<PostEntity, 'userId' | 'likedBy'> & {
 	isAuthor: boolean;
 	likeCount: number;
 	isLiked: boolean;
+	/** 한 글을 계속 고쳐 쓰는 게시판(회칙·세칙)의 글을 마지막으로 고친 때 */
+	lastEditedAt: string | null;
 };
 
 export interface PostPermissions {

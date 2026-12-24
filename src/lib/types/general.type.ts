@@ -1,3 +1,4 @@
+import type { ClubSearchResult } from './club.type.js';
 import type { PostEntity } from './post.type.js';
 import type { ReviewEntity } from './review.type.js';
 import type { SubmissionEntity } from './submission.type.js';
@@ -109,4 +110,5 @@ export type FilePresence = Record<string, { hasImage: boolean; hasFile: boolean 
 export type SearchItem =
 	| Pick<PostEntity, 'id' | 'boardId' | 'title' | 'content'>
 	| Pick<ReviewEntity, 'id' | 'offeringId' | 'title' | 'comment'>
-	| Pick<SubmissionEntity, 'id' | 'kind' | 'title' | 'content'>;
+	| Pick<SubmissionEntity, 'id' | 'kind' | 'title' | 'content'>
+	| Pick<ClubSearchResult, 'id' | 'kind' | 'title' | 'content'>;

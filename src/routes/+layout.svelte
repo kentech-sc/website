@@ -34,7 +34,11 @@
 
 	let flash = $state<FlashMessage | null>(null);
 	let navigationKey = $derived(`${page.url.pathname}${page.url.search}`);
-	let pageTitle = $derived(titleForPath(page.url.pathname));
+	/** 링크를 공유하거나 검색에 나올 때 보여 줄 제목과 설명. 공개할 페이지의 load에서만 돌려준다. */
+	let pageMeta = $derived<{ title: string; description: string } | undefined>(page.data.pageMeta);
+	let pageTitle = $derived(
+		pageMeta ? `${pageMeta.title} | 켄텍 총학생회` : titleForPath(page.url.pathname)
+	);
 
 	function titleForPath(pathname: string): string {
 		const boardId = pathname.split('/')[2];
@@ -51,6 +55,8 @@
 			['/channel/feedback', '문의·건의'],
 			['/council', '조직도'],
 			['/bylaws', '회칙·세칙'],
+			['/clubs', '동아리 소개'],
+			['/admin/clubs', '동아리 관리'],
 			['/admin/offerings', '개설 강의 관리'],
 			['/admin/banners', '배너 관리'],
 			['/admin/notifications', '전체 알림'],
@@ -81,7 +87,17 @@
 	});
 </script>
 
-<svelte:head><title>{pageTitle}</title></svelte:head>
+<svelte:head>
+	<title>{pageTitle}</title>
+	{#if pageMeta}
+		<meta name="description" content={pageMeta.description} />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={pageMeta.description} />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={`${page.url.origin}${page.url.pathname}`} />
+		<meta property="og:image" content={`${page.url.origin}/icons/pwa-512x512.png`} />
+	{/if}
+</svelte:head>
 
 {#snippet Flash()}
 	{#if flash}

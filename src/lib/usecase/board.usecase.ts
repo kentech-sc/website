@@ -28,6 +28,7 @@ import * as PointService from '$lib/services/point.service.js';
 import * as PostService from '$lib/services/post.service.js';
 import * as ThrottleService from '$lib/services/throttle.service.js';
 import * as UserService from '$lib/services/user.service.js';
+import { BOARD_DEFINITIONS } from '$lib/shared/board.js';
 import { hasCapability, isOwner } from '$lib/shared/permission.js';
 import { APP_ERROR } from '$lib/shared/rule.js';
 
@@ -41,13 +42,15 @@ async function getPostLogSnapshot(post: PostEntity) {
 
 function toPostView(
 	{ userId, likedBy, ...post }: PostEntity & { displayName: string | null },
-	viewer: User
+	viewer: User,
+	lastEditedAt: string | null = null
 ): Post {
 	return {
 		...post,
 		isAuthor: isOwner(viewer, userId),
 		likeCount: likedBy.length,
-		isLiked: likedBy.includes(viewer.id)
+		isLiked: likedBy.includes(viewer.id),
+		lastEditedAt
 	};
 }
 
@@ -67,9 +70,15 @@ export async function getBoardPage(boardId: BoardId, page: number, user: User) {
 	const skip = (page - 1) * limit;
 
 	const postResult = await PostService.getPostPageByBoardId(boardId, limit, skip);
-	const [userIdToUser, filePresence] = await Promise.all([
+	const [userIdToUser, filePresence, lastEditedAtByPostId] = await Promise.all([
 		UserService.findUserMapByIds(postResult.items.map((post) => post.userId)),
-		FileMetaService.getFilePresenceByArticleIds(postResult.items.map((post) => post.id))
+		FileMetaService.getFilePresenceByArticleIds(postResult.items.map((post) => post.id)),
+		BOARD_DEFINITIONS[boardId].keepsEditHistory
+			? ActivityLogService.getLastEditedAtByIds(
+					'post',
+					postResult.items.map((post) => post.id)
+				)
+			: null
 	]);
 	const posts = UserService.attachDisplayNames(postResult.items, userIdToUser, {
 		noIdxForAnon: true
@@ -78,7 +87,10 @@ export async function getBoardPage(boardId: BoardId, page: number, user: User) {
 	const canCreatePost = PostRule.canCreatePost(boardId, user).ok;
 
 	return {
-		postPage: { ...postResult, items: posts.map((post) => toPostView(post, user)) } as Page<Post>,
+		postPage: {
+			...postResult,
+			items: posts.map((post) => toPostView(post, user, lastEditedAtByPostId?.get(post.id) ?? null))
+		} as Page<Post>,
 		filePresence: filePresence as FilePresence,
 		canCreatePost
 	};
@@ -103,9 +115,12 @@ export async function getPostDetailByPostId(
 	}
 	const postRaw =
 		options?.incrementView === true ? await PostService.viewPostById(postId) : existingPost;
-	const [commentsNewestFirst, files] = await Promise.all([
+	const [commentsNewestFirst, files, lastEditedAtByPostId] = await Promise.all([
 		CommentService.getCommentsByPostId(postId),
-		FileMetaService.getFileMetasByArticleId(postId)
+		FileMetaService.getFileMetasByArticleId(postId),
+		BOARD_DEFINITIONS[boardId].keepsEditHistory
+			? ActivityLogService.getLastEditedAtByIds('post', [postId])
+			: null
 	]);
 	const commentsRaw = commentsNewestFirst.toReversed();
 
@@ -115,7 +130,11 @@ export async function getPostDetailByPostId(
 	>([postRaw, ...commentsRaw]);
 
 	return {
-		post: toPostView(filledPost as PostEntity & { displayName: string | null }, user),
+		post: toPostView(
+			filledPost as PostEntity & { displayName: string | null },
+			user,
+			lastEditedAtByPostId?.get(postId) ?? null
+		),
 		comments: filledComments.map((comment) =>
 			toCommentView(comment as CommentEntity & { displayName: string | null }, postRaw)
 		),

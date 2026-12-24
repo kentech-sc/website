@@ -630,4 +630,39 @@ INSERT INTO "academic"."graduation_policies" (
 );
 --> statement-breakpoint
 INSERT INTO "app"."events" ("slug", "starts_at", "ends_at", "prize_limit")
-VALUES ('2026-fall-review', '2026-12-01T00:00:00+09:00', '2026-12-08T18:00:00+09:00', 20);
+VALUES ('2026-fall-review', '2026-12-01T00:00:00+09:00', '2026-12-08T18:00:00+09:00', 20);--> statement-breakpoint
+CREATE TABLE "community"."club_officers" (
+	"role" text PRIMARY KEY NOT NULL,
+	"user_id" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "club_officers_role_check" CHECK ("community"."club_officers"."role" = 'president'),
+	CONSTRAINT "club_officers_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "app"."users"("id") ON DELETE no action ON UPDATE no action
+);
+--> statement-breakpoint
+ALTER TABLE "community"."club_officers" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "community"."clubs" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"name" text NOT NULL,
+	"category" text DEFAULT 'etc' NOT NULL,
+	"summary" text DEFAULT '' NOT NULL,
+	"content" text DEFAULT '' NOT NULL,
+	"leader_id" uuid,
+	"active" boolean DEFAULT true NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "clubs_name_unique" UNIQUE("name"),
+	CONSTRAINT "clubs_category_check" CHECK ("community"."clubs"."category" in ('academic', 'sports', 'music', 'hobby', 'service', 'etc')),
+	CONSTRAINT "clubs_leader_id_users_id_fk" FOREIGN KEY ("leader_id") REFERENCES "app"."users"("id") ON DELETE no action ON UPDATE no action
+);
+--> statement-breakpoint
+ALTER TABLE "community"."clubs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "community"."club_files" (
+	"club_id" uuid NOT NULL,
+	"file_id" uuid NOT NULL,
+	CONSTRAINT "club_files_club_id_file_id_pk" PRIMARY KEY("club_id","file_id"),
+	CONSTRAINT "club_files_club_id_clubs_id_fk" FOREIGN KEY ("club_id") REFERENCES "community"."clubs"("id") ON DELETE cascade ON UPDATE no action,
+	CONSTRAINT "club_files_file_id_file_metas_id_fk" FOREIGN KEY ("file_id") REFERENCES "app"."file_metas"("id") ON DELETE cascade ON UPDATE no action
+);
+--> statement-breakpoint
+ALTER TABLE "community"."club_files" ENABLE ROW LEVEL SECURITY;

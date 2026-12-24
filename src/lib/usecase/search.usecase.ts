@@ -1,16 +1,18 @@
+import type { ClubSearchResult } from '$lib/types/club.type.js';
 import type { Page } from '$lib/types/general.type.js';
 import type { SearchItem } from '$lib/types/general.type.js';
 import type { PostEntity } from '$lib/types/post.type.js';
 import type { ReviewEntity } from '$lib/types/review.type.js';
 import type { SubmissionEntity } from '$lib/types/submission.type.js';
 
+import * as ClubService from '$lib/services/club.service.js';
 import * as FeedbackService from '$lib/services/feedback.service.js';
 import * as PetitionService from '$lib/services/petition.service.js';
 import * as PostService from '$lib/services/post.service.js';
 import * as ReviewService from '$lib/services/review.service.js';
 import { createPage } from '$lib/shared/paginate.js';
 
-type SearchEntity = PostEntity | ReviewEntity | SubmissionEntity;
+type SearchEntity = PostEntity | ReviewEntity | SubmissionEntity | ClubSearchResult;
 
 function toSearchItem(entity: SearchEntity): SearchItem {
 	const { id, title } = entity;
@@ -37,26 +39,31 @@ export async function search(
 		reviewResults,
 		petitionResults,
 		feedbackResults,
+		clubResults,
 		postCount,
 		reviewCount,
 		petitionCount,
-		feedbackCount
+		feedbackCount,
+		clubCount
 	] = await Promise.all([
 		PostService.searchPostsByQuery(normalizedQuery, candidateLimit, 0),
 		ReviewService.searchReviewsByQuery(normalizedQuery, candidateLimit, 0),
 		PetitionService.searchPetitionsByQuery(normalizedQuery, candidateLimit, 0),
 		FeedbackService.searchFeedbackByQuery(normalizedQuery, candidateLimit, 0),
+		ClubService.searchClubsByQuery(normalizedQuery, candidateLimit),
 		PostService.countPostsByQuery(normalizedQuery),
 		ReviewService.countReviewsByQuery(normalizedQuery),
 		PetitionService.countPetitionsByQuery(normalizedQuery),
-		FeedbackService.countFeedbackByQuery(normalizedQuery)
+		FeedbackService.countFeedbackByQuery(normalizedQuery),
+		ClubService.countClubsByQuery(normalizedQuery)
 	]);
 
 	const mergedResults: Array<SearchEntity & { searchScore?: number }> = [
 		...postResults,
 		...reviewResults,
 		...petitionResults,
-		...feedbackResults
+		...feedbackResults,
+		...clubResults
 	];
 
 	mergedResults.sort((a, b) => {
@@ -67,7 +74,7 @@ export async function search(
 	});
 
 	const items = mergedResults.slice(skip, skip + limit).map(toSearchItem);
-	const totalCount = postCount + reviewCount + petitionCount + feedbackCount;
+	const totalCount = postCount + reviewCount + petitionCount + feedbackCount + clubCount;
 
 	return createPage<SearchItem>(items, totalCount, limit, skip);
 }

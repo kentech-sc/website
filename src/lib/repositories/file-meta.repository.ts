@@ -1,13 +1,16 @@
-import { and, eq, inArray, lt, notExists } from 'drizzle-orm';
+import { and, eq, inArray, lt, notExists, or, sql } from 'drizzle-orm';
 
 import { asEntity } from './repository.utils.js';
 
+import type { ClubId } from '$lib/types/club.type.js';
 import type { FileId, FileMetaCreate, FileMetaEntity } from '$lib/types/file-meta.type.js';
 import type { PostId } from '$lib/types/post.type.js';
 import type { SubmissionId } from '$lib/types/submission.type.js';
 
 import {
+	activityLogs,
 	banners,
+	clubFiles,
 	fileMetas,
 	postFiles,
 	posts,
@@ -15,6 +18,7 @@ import {
 	submissions
 } from '$lib/server/database/schema.js';
 import { getDatabase } from '$lib/server/db.js';
+import { EDIT_HISTORY_BOARD_IDS } from '$lib/shared/board.js';
 
 type FileRow = typeof fileMetas.$inferSelect;
 
@@ -52,6 +56,23 @@ export async function findFileMetasByArticleId(
 			.where(eq(submissionFiles.submissionId, articleId))
 	]);
 	return [...postRows, ...submissionRows].map(({ file }) => withArticleIds(file, [articleId]));
+}
+
+export async function findFileMetasByClubId(clubId: ClubId): Promise<FileMetaEntity[]> {
+	const rows = await getDatabase()
+		.select({ file: fileMetas })
+		.from(clubFiles)
+		.innerJoin(fileMetas, eq(clubFiles.fileId, fileMetas.id))
+		.where(eq(clubFiles.clubId, clubId));
+	return rows.map(({ file }) => withArticleIds(file, []));
+}
+
+export async function replaceClubFiles(clubId: ClubId, fileIds: FileId[]): Promise<void> {
+	await getDatabase().delete(clubFiles).where(eq(clubFiles.clubId, clubId));
+	if (fileIds.length === 0) return;
+	await getDatabase()
+		.insert(clubFiles)
+		.values(fileIds.map((fileId) => ({ clubId, fileId })));
 }
 
 export async function findFilePresenceEntriesByArticleIds(
@@ -148,8 +169,28 @@ export async function findOrphanedFiles(cutoffTime: string): Promise<FileMetaEnt
 						.from(submissionFiles)
 						.where(eq(submissionFiles.fileId, fileMetas.id))
 				),
+				notExists(getDatabase().select().from(clubFiles).where(eq(clubFiles.fileId, fileMetas.id))),
 				// 배너 이미지는 게시글에 붙지 않아 여기서 빼지 않으면 하루 뒤 지워진다.
-				notExists(getDatabase().select().from(banners).where(eq(banners.fileId, fileMetas.id)))
+				notExists(getDatabase().select().from(banners).where(eq(banners.fileId, fileMetas.id))),
+				// 동아리 소개와 세칙은 잘못 고쳤을 때 되살릴 수 있도록 바꾸기 전 파일을 보관한다.
+				notExists(
+					getDatabase()
+						.select({ id: activityLogs.id })
+						.from(activityLogs)
+						.where(
+							and(
+								eq(activityLogs.action, 'edit'),
+								or(
+									eq(activityLogs.targetType, 'club'),
+									and(
+										eq(activityLogs.targetType, 'post'),
+										inArray(sql`${activityLogs.beforeSnapshot}->>'boardId'`, EDIT_HISTORY_BOARD_IDS)
+									)
+								),
+								sql`${activityLogs.beforeSnapshot}->'fileIds' @> to_jsonb(${fileMetas.id}::text)`
+							)
+						)
+				)
 			)
 		);
 	return rows.map((row) => withArticleIds(row, []));

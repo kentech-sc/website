@@ -1,9 +1,11 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
 
 import { fileMetas } from './app.schema.js';
 import { communitySchema, isoTimestamp, timestamps } from './schema-core.js';
 import { users } from './user.schema.js';
+
+import type { ClubCategory } from '$lib/shared/club.js';
 
 export const posts = communitySchema.table(
 	'posts',
@@ -30,6 +32,38 @@ export const posts = communitySchema.table(
 		check('posts_view_count_check', sql`${table.viewCount} >= 0`),
 		check('posts_comment_count_check', sql`${table.commentCount} >= 0`)
 	]
+);
+
+export const clubs = communitySchema.table(
+	'clubs',
+	{
+		id: uuid().defaultRandom().primaryKey(),
+		name: text().notNull().unique(),
+		category: text().$type<ClubCategory>().notNull().default('etc'),
+		summary: text().notNull().default(''),
+		content: text().notNull().default(''),
+		leaderId: uuid('leader_id').references(() => users.id),
+		active: boolean().notNull().default(true),
+		...timestamps
+	},
+	(table) => [
+		check(
+			'clubs_category_check',
+			sql`${table.category} in ('academic', 'sports', 'music', 'hobby', 'service', 'etc')`
+		)
+	]
+);
+
+export const clubOfficers = communitySchema.table(
+	'club_officers',
+	{
+		role: text().primaryKey(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id),
+		...timestamps
+	},
+	(table) => [check('club_officers_role_check', sql`${table.role} = 'president'`)]
 );
 
 export const postLikes = communitySchema.table(
@@ -136,6 +170,19 @@ export const postFiles = communitySchema.table(
 			.references(() => fileMetas.id, { onDelete: 'cascade' })
 	},
 	(table) => [primaryKey({ columns: [table.postId, table.fileId] })]
+);
+
+export const clubFiles = communitySchema.table(
+	'club_files',
+	{
+		clubId: uuid('club_id')
+			.notNull()
+			.references(() => clubs.id, { onDelete: 'cascade' }),
+		fileId: uuid('file_id')
+			.notNull()
+			.references(() => fileMetas.id, { onDelete: 'cascade' })
+	},
+	(table) => [primaryKey({ columns: [table.clubId, table.fileId] })]
 );
 
 export const submissionFiles = communitySchema.table(

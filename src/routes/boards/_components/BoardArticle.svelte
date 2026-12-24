@@ -61,7 +61,11 @@
 		{#snippet title()}{post.title}{/snippet}
 		{#snippet metadata()}
 			<span>{post.displayName}</span>
-			<span><Clock size="0.8rem" />{formatDate(post.createdAt)}</span>
+			<span
+				><Clock size="0.8rem" />{post.lastEditedAt
+					? `${formatDate(post.lastEditedAt)} 수정`
+					: formatDate(post.createdAt)}</span
+			>
 			<span><Eye size="0.8rem" />{post.viewCount}</span>
 			<span><Message size="0.8rem" />{post.commentCount}</span>
 			<span><Heart size="0.8rem" />{post.likeCount}</span>

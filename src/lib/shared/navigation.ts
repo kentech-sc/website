@@ -14,6 +14,7 @@ export type NavigationItem = NavigationLink | { label: string; children: Navigat
 
 export function getAdminNavigation(permissions: Parameters<typeof getAdminModules>[0]) {
 	const links = {
+		clubs: { label: '동아리 관리', href: resolve('/admin/clubs') },
 		offerings: { label: '개설 강의 관리', href: resolve('/admin/offerings') },
 		banners: { label: '배너 관리', href: resolve('/admin/banners') },
 		notifications: { label: '전체 알림', href: resolve('/admin/notifications') },
@@ -56,6 +57,7 @@ export function getMainNavigation(options: {
 		{
 			label: '생활',
 			children: [
+				{ label: '동아리 소개', href: resolve('/clubs') },
 				{ label: '미니게임', href: resolve('/games') },
 				{ label: '일정 조율', href: resolve('/life/meetups') },
 				{

@@ -20,15 +20,19 @@
 			? boardPostPath(item.boardId, item.id.toString())
 			: 'offeringId' in item
 				? resolve('/academic/reviews/[reviewId]', { reviewId: item.id.toString() })
-				: item.kind === 'petition'
-					? resolve('/channel/petitions/[submissionId]', { submissionId: item.id.toString() })
-					: resolve('/channel/feedback/[submissionId]', { submissionId: item.id.toString() })}
+				: item.kind === 'club'
+					? resolve('/clubs/[clubId]', { clubId: item.id })
+					: item.kind === 'petition'
+						? resolve('/channel/petitions/[submissionId]', { submissionId: item.id.toString() })
+						: resolve('/channel/feedback/[submissionId]', { submissionId: item.id.toString() })}
 	{@const kind =
 		'boardId' in item
 			? '게시글'
 			: 'offeringId' in item
 				? '강의평가'
-				: SUBMISSION_KIND_LABELS[item.kind]}
+				: item.kind === 'club'
+					? '동아리'
+					: SUBMISSION_KIND_LABELS[item.kind]}
 	{@const summary = getPlainTextFromHtml('offeringId' in item ? item.comment : item.content)}
 	<a class="content-list-item" {href}>
 		<header><strong><span>{kind}</span>{item.title}</strong></header>

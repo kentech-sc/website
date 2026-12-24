@@ -20,6 +20,7 @@ test('로그인이 필요한 경로를 하나의 목록으로 판별한다', () 
 		'/search',
 		'/boards/free/new',
 		'/boards/notice/abc/edit',
+		'/clubs/abc/edit',
 		'/bylaws/new',
 		'/bylaws/abc/edit/'
 	]) {

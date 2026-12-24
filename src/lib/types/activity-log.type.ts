@@ -1,3 +1,4 @@
+import type { ClubLogSnapshot } from './club.type.js';
 import type { CommentEntity } from './comment.type.js';
 import type { EventBlockEntity, EventPlayEntity, EventTicketEntity } from './event.type.js';
 import type { FileId } from './file-meta.type.js';
@@ -8,6 +9,7 @@ import type { UserId } from './user.type.js';
 
 type ActivityTarget =
 	| 'post'
+	| 'club'
 	| 'comment'
 	| 'review'
 	| 'petition'
@@ -61,6 +63,8 @@ export type ActivityLogCreate =
 	| CreateActivityLog<'post', PostLogSnapshot>
 	| EditActivityLog<'post', PostLogSnapshot>
 	| DeleteActivityLog<'post', PostLogSnapshot>
+	| CreateActivityLog<'club', ClubLogSnapshot>
+	| EditActivityLog<'club', ClubLogSnapshot>
 	| CreateActivityLog<'comment', CommentEntity>
 	| EditActivityLog<'comment', CommentEntity>
 	| DeleteActivityLog<'comment', CommentEntity>

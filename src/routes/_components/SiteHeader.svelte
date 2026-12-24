@@ -19,6 +19,7 @@
 
 	const user = $derived(page.data.user);
 	const adminPermissions = $derived({
+		canManageClubs: page.data.canManageClubsGlobally,
 		canManageOfferings: hasCapability(user, 'course.manage'),
 		canManageUsers: hasCapability(user, 'user.manage'),
 		canSendPush: hasCapability(user, 'push.send'),

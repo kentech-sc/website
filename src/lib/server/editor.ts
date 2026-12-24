@@ -75,14 +75,19 @@ async function normalizeEditorContent(
 	};
 }
 
-/** 글 작성·수정 폼에서 제목, 본문, 첨부 파일을 읽는다. 편집기를 쓰는 모든 글이 같은 검사를 거친다. */
-export async function readArticleForm(formData: FormData) {
-	const title = readRequiredText(formData, 'title');
+/** 편집기로 쓴 본문과 첨부 파일을 읽는다. 편집기를 쓰는 모든 글이 같은 검사를 거친다. */
+export async function readEditorContent(formData: FormData, message = ARTICLE_REQUIRED_MESSAGE) {
 	const content = (formData.get('content') ?? '').toString();
-	if (isBlankHtml(content)) throw new AppError(APP_ERROR.BAD_REQUEST, ARTICLE_REQUIRED_MESSAGE);
+	if (isBlankHtml(content)) throw new AppError(APP_ERROR.BAD_REQUEST, message);
 
 	const fileIds = formData.getAll('fileIds').map((fileId) => fileId.toString());
-	return { title, ...(await normalizeEditorContent(content, fileIds)) };
+	return await normalizeEditorContent(content, fileIds);
+}
+
+/** 글 작성·수정 폼에서 제목, 본문, 첨부 파일을 읽는다. */
+export async function readArticleForm(formData: FormData) {
+	const title = readRequiredText(formData, 'title');
+	return { title, ...(await readEditorContent(formData)) };
 }
 
 export const editorActions = {

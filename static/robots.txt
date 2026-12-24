@@ -1,2 +1,5 @@
 User-agent: *
+# 로그인할 수 없는 신입생이 검색으로 찾을 수 있도록 동아리 소개만 연다.
+Allow: /clubs
+Allow: /_app/
 Disallow: /

@@ -11,6 +11,7 @@
 	import Editor from '$components/Editor.svelte';
 	import FileList from '$components/FileList.svelte';
 	import FormField from '$components/FormField.svelte';
+	import { BOARD_DEFINITIONS } from '$lib/shared/board.js';
 	import { MAX_FILE_SIZE_LABEL } from '$lib/shared/file-policy.js';
 	import { boardPostPath } from '$lib/shared/paths.js';
 
@@ -44,6 +45,9 @@
 
 {#snippet MetaModule()}
 	<div class="module">
+		{#if post && BOARD_DEFINITIONS[post.boardId].keepsEditHistory}
+			<p>개정되면 새 글을 쓰지 말고 이 글의 첨부파일을 바꿔 주세요.</p>
+		{/if}
 		{#if !post || post.isAuthor}
 			<AuthorNameSelector {user} authorNameMode={post?.authorNameMode} />
 		{/if}

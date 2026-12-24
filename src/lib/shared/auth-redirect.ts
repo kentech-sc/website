@@ -11,6 +11,7 @@ const LOGIN_REQUIRED_PATHS: readonly RegExp[] = [
 	/^\/channel\/petitions(?:\/|$)/,
 	/^\/channel\/feedback\/new\/?$/,
 	/^\/boards\/(?:free|notice)\/(?:new|[^/]+\/edit)\/?$/,
+	/^\/clubs\/[^/]+\/edit\/?$/,
 	/^\/bylaws\/(?:new|[^/]+\/edit)\/?$/
 ];
 

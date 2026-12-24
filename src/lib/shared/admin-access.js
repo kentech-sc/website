@@ -1,8 +1,9 @@
-/** @param {{canManageUsers: boolean, canManageOfferings: boolean, canSendPush: boolean, canManageBanner: boolean, canManageEvent: boolean}} permissions
- * @returns {Array<'offerings' | 'banners' | 'notifications' | 'users' | 'events'>} */
+/** @param {{canManageClubs: boolean, canManageUsers: boolean, canManageOfferings: boolean, canSendPush: boolean, canManageBanner: boolean, canManageEvent: boolean}} permissions
+ * @returns {Array<'clubs' | 'offerings' | 'banners' | 'notifications' | 'users' | 'events'>} */
 export function getAdminModules(permissions) {
 	/** @type {ReturnType<typeof getAdminModules>} */
 	const modules = [];
+	if (permissions.canManageClubs) modules.push('clubs');
 	if (permissions.canManageOfferings) modules.push('offerings');
 	if (permissions.canManageBanner) modules.push('banners');
 	if (permissions.canSendPush) modules.push('notifications');
