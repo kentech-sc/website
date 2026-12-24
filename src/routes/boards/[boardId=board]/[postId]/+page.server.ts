@@ -5,22 +5,22 @@ import type { CommentId } from '$lib/types/comment.type.js';
 import type { PostId } from '$lib/types/post.type.js';
 
 import { withActionErrorHandling, withLoadErrorHandling } from '$lib/server/errors.js';
+import { readRequiredText } from '$lib/server/form.js';
+import { shouldCountView } from '$lib/server/view-count.js';
 import { AuthorNameMode } from '$lib/types/user.type.js';
 import * as BoardUsecase from '$lib/usecase/board.usecase.js';
 
-export const load = withLoadErrorHandling(async ({ params, request, locals }) => {
+export const load = withLoadErrorHandling(async ({ params, request, cookies, locals }) => {
 	const postIdRaw = params.postId;
 	if (!postIdRaw) throw new Error('게시글 ID가 필요합니다.');
 	const postId: PostId = postIdRaw;
 
-	const shouldIncrementView =
-		new URL(request.url).searchParams.get('x-sveltekit-invalidated') !== '11';
 	const detail = await BoardUsecase.getPostDetailByPostId(
 		params.boardId as BoardId,
 		postId,
 		locals.user,
 		{
-			incrementView: shouldIncrementView
+			incrementView: shouldCountView({ request, cookies }, postId)
 		}
 	);
 
@@ -46,37 +46,32 @@ export const actions = {
 		const formData = await request.formData();
 		const postIdRaw = (formData.get('post-id') ?? '').toString();
 		const postId: PostId = postIdRaw;
-		const post = await BoardUsecase.likePost(postId, locals.user);
-		return { post };
+		await BoardUsecase.likePost(postId, locals.user);
 	}),
 	unlikePost: withActionErrorHandling(async ({ request, locals }) => {
 		const formData = await request.formData();
 		const postIdRaw = (formData.get('post-id') ?? '').toString();
 		const postId: PostId = postIdRaw;
-		const post = await BoardUsecase.unlikePost(postId, locals.user);
-		return { post };
+		await BoardUsecase.unlikePost(postId, locals.user);
 	}),
 	createComment: withActionErrorHandling(async ({ request, locals, params }) => {
 		const postIdRaw = params.postId;
 		if (!postIdRaw) return fail(400, { message: '게시글 ID가 필요합니다.' });
 		const postId: PostId = postIdRaw;
 		const formData = await request.formData();
-		const content = (formData.get('content') ?? '').toString();
-		if (!content) return fail(400, { message: '내용은 필수입니다.' });
+		const content = readRequiredText(formData, 'content', '내용은 필수입니다.');
 
 		const authorNameModeRaw = (formData.get('authorNameMode') ?? '').toString();
 		if (!Object.values(AuthorNameMode).includes(authorNameModeRaw as AuthorNameMode)) {
 			return fail(400, { message: '표시 방식이 올바르지 않습니다.' });
 		}
 
-		const comment = await BoardUsecase.createCommentAndUpdatePost(
+		await BoardUsecase.createCommentAndUpdatePost(
 			postId,
 			content,
 			locals.user,
 			authorNameModeRaw as AuthorNameMode
 		);
-
-		return { comment };
 	}),
 	deleteComment: withActionErrorHandling(async ({ request, locals }) => {
 		const formData = await request.formData();

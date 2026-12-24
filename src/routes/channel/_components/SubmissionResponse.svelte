@@ -1,15 +1,14 @@
 <script lang="ts">
 	import Clock from '@lucide/svelte/icons/clock';
 	import Pencil from '@lucide/svelte/icons/pencil';
-	import Trash from '@lucide/svelte/icons/trash-2';
 	import X from '@lucide/svelte/icons/x';
 
 	import type { Submission, SubmissionPermissions } from '$lib/types/submission.type.js';
 
 	import ActionForm from '$components/ActionForm.svelte';
 	import ArticleHeader from '$components/ArticleHeader.svelte';
+	import DeleteButton from '$components/DeleteButton.svelte';
 	import FormField from '$components/FormField.svelte';
-	import InlineActionForm from '$components/InlineActionForm.svelte';
 	import { formatDate } from '$lib/shared/utils.js';
 
 	let {
@@ -76,15 +75,12 @@
 		</button>
 	{/if}
 	{#if permissions.canDeleteResponse}
-		<InlineActionForm
+		<DeleteButton
 			actionName="deleteResponse"
-			buttonLabel="답변 삭제"
-			buttonClass="ui-button is-icon is-danger"
+			label="답변 삭제"
 			hiddenFields={[{ name: 'submission-id', value: submission.id }]}
 			policy={{ kind: 'detail', notFoundRedirectTo: listHref }}
-		>
-			<Trash size="1rem" />
-		</InlineActionForm>
+		/>
 	{/if}
 {/snippet}
 

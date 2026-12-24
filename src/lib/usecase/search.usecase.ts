@@ -1,5 +1,8 @@
 import type { Page } from '$lib/types/general.type.js';
-import type { SearchEntity } from '$lib/types/general.type.js';
+import type { SearchItem } from '$lib/types/general.type.js';
+import type { PostEntity } from '$lib/types/post.type.js';
+import type { ReviewEntity } from '$lib/types/review.type.js';
+import type { SubmissionEntity } from '$lib/types/submission.type.js';
 
 import * as FeedbackService from '$lib/services/feedback.service.js';
 import * as PetitionService from '$lib/services/petition.service.js';
@@ -7,23 +10,26 @@ import * as PostService from '$lib/services/post.service.js';
 import * as ReviewService from '$lib/services/review.service.js';
 import { createPage } from '$lib/shared/paginate.js';
 
-/** 정렬에만 쓰는 점수와 동의·공감한 사람의 ID는 화면에 보내지 않는다. */
-function toSearchView(
-	result: SearchEntity & { searchScore?: number; supporterIds?: string[] }
-): SearchEntity {
-	const { searchScore: _searchScore, supporterIds: _supporterIds, ...entity } = result;
-	return entity as SearchEntity;
+type SearchEntity = PostEntity | ReviewEntity | SubmissionEntity;
+
+function toSearchItem(entity: SearchEntity): SearchItem {
+	const { id, title } = entity;
+	if ('boardId' in entity) return { id, title, boardId: entity.boardId, content: entity.content };
+	if ('offeringId' in entity) {
+		return { id, title, offeringId: entity.offeringId, comment: entity.comment };
+	}
+	return { id, title, kind: entity.kind, content: entity.content };
 }
 
 export async function search(
 	query: string,
 	page: number,
 	limit: number
-): Promise<Page<SearchEntity>> {
+): Promise<Page<SearchItem>> {
 	const skip = (page - 1) * limit;
 	const normalizedQuery = query.trim();
 
-	if (!normalizedQuery) return createPage<SearchEntity>([], 0, limit, skip);
+	if (!normalizedQuery) return createPage<SearchItem>([], 0, limit, skip);
 
 	const candidateLimit = skip + limit + 1;
 	const [
@@ -60,8 +66,8 @@ export async function search(
 		return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
 	});
 
-	const items = mergedResults.slice(skip, skip + limit).map(toSearchView);
+	const items = mergedResults.slice(skip, skip + limit).map(toSearchItem);
 	const totalCount = postCount + reviewCount + petitionCount + feedbackCount;
 
-	return createPage<SearchEntity>(items, totalCount, limit, skip);
+	return createPage<SearchItem>(items, totalCount, limit, skip);
 }

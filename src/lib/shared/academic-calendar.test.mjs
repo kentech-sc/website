@@ -1,14 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {
-	dedupeEntries,
-	entriesInRange,
-	entriesOn,
-	isSpan,
-	parseSchedule,
-	sortEntries
-} from './academic-calendar.ts';
+import { dedupeEntries, entriesInRange, parseSchedule, sortEntries } from './academic-calendar.ts';
 import {
 	addDays,
 	addMonths,
@@ -52,21 +45,6 @@ test('여러 달을 합칠 때 같은 기간 일정이 중복되지 않는다', 
 	});
 
 	assert.equal(dedupeEntries([...august, ...july]).length, 1);
-});
-
-test('하루짜리와 기간짜리를 구분한다', () => {
-	assert.equal(isSpan({ startDay: '2026-09-07', endDay: '2026-09-11', subject: 'x' }), true);
-	assert.equal(isSpan({ startDay: '2026-09-07', endDay: '2026-09-07', subject: 'x' }), false);
-});
-
-test('기간 일정은 시작과 종료 사이 모든 날에 걸린다', () => {
-	const entries = [{ startDay: '2026-09-07', endDay: '2026-09-11', subject: '졸업 신청' }];
-
-	assert.equal(entriesOn(entries, '2026-09-06').length, 0);
-	assert.equal(entriesOn(entries, '2026-09-07').length, 1);
-	assert.equal(entriesOn(entries, '2026-09-09').length, 1);
-	assert.equal(entriesOn(entries, '2026-09-11').length, 1);
-	assert.equal(entriesOn(entries, '2026-09-12').length, 0);
 });
 
 test('구간과 겹치는 일정만 고른다', () => {

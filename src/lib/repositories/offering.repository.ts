@@ -17,26 +17,6 @@ import {
 } from '$lib/server/database/schema.js';
 import { getDatabase } from '$lib/server/db.js';
 
-export async function findOfferings(year: number, term: number): Promise<Offering[]> {
-	const rows = await getDatabase()
-		.select({ id: courseOfferings.id })
-		.from(courseOfferings)
-		.innerJoin(courses, eq(courseOfferings.courseId, courses.id))
-		.where(
-			and(
-				eq(courseOfferings.year, year),
-				eq(courseOfferings.term, term),
-				isNull(courseOfferings.archivedAt)
-			)
-		)
-		.orderBy(asc(courses.id), asc(courseOfferings.section));
-	const offeringMap = await findOfferingMapByIds(rows.map(({ id }) => id));
-	return rows.flatMap(({ id }) => {
-		const offering = offeringMap.get(id);
-		return offering ? [offering] : [];
-	});
-}
-
 export async function findOfferingsIncludingArchived(
 	year: number,
 	term: number
@@ -131,24 +111,6 @@ export async function findOfferingMapByIds(ids: string[]): Promise<Map<string, O
 			]
 		)
 	);
-}
-
-export async function findAllOfferings(): Promise<Offering[]> {
-	const rows = await getDatabase()
-		.select({ id: courseOfferings.id })
-		.from(courseOfferings)
-		.where(isNull(courseOfferings.archivedAt))
-		.orderBy(
-			desc(courseOfferings.year),
-			desc(courseOfferings.term),
-			asc(courseOfferings.courseId),
-			asc(courseOfferings.section)
-		);
-	const offeringMap = await findOfferingMapByIds(rows.map(({ id }) => id));
-	return rows.flatMap(({ id }) => {
-		const offering = offeringMap.get(id);
-		return offering ? [offering] : [];
-	});
 }
 
 export async function findAllReviewableOfferings(): Promise<ReviewableOffering[]> {

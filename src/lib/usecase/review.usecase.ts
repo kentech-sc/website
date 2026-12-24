@@ -26,7 +26,7 @@ export async function fillReviews(reviews: ReviewEntity[]): Promise<Review[]> {
 	const offeringMap = await OfferingRepository.findOfferingMapByIds(
 		reviews.map((review) => review.offeringId)
 	);
-	return reviews.map((review) => {
+	return reviews.map(({ userId: _userId, ...review }) => {
 		const offering = offeringMap.get(review.offeringId);
 		if (!offering) throw new Error(`강의평 ${review.id}의 강좌 정보를 확인할 수 없습니다.`);
 		return {
@@ -68,10 +68,10 @@ export async function getReviewPage(page: number, user: User, filters: ReviewLis
 	const limit = 10;
 	const skip = (page - 1) * limit;
 	const reviewPage = await ReviewService.getReviewPage(limit, skip, filters);
-	reviewPage.items = await fillReviews(reviewPage.items);
+	const items = await fillReviews(reviewPage.items);
 
 	return {
-		reviewPage: reviewPage as Page<Review>,
+		reviewPage: { ...reviewPage, items } as Page<Review>,
 		canCreateReview: hasCapability(user, 'review.write')
 	};
 }
@@ -82,7 +82,7 @@ export async function getReviewDetail(reviewId: ReviewId, user: User) {
 
 	return {
 		review,
-		permissions: ReviewService.getReviewPermissions(review, user)
+		permissions: ReviewService.getReviewPermissions(reviewRaw, user)
 	};
 }
 

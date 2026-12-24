@@ -28,8 +28,7 @@ export type Capability =
 	| 'push.send'
 	| 'banner.manage'
 	| 'meetup.use'
-	| 'event.manage'
-	| 'system.cleanup';
+	| 'event.manage';
 
 export type AppErrorCode =
 	| 'BAD_REQUEST'
@@ -106,4 +105,8 @@ export interface Page<T> {
 
 export type FilePresence = Record<string, { hasImage: boolean; hasFile: boolean }>;
 
-export type SearchEntity = PostEntity | ReviewEntity | Omit<SubmissionEntity, 'supporterIds'>;
+/** 검색 결과 한 줄에 필요한 값만 담는다. 작성자 ID는 화면에 보내지 않는다. */
+export type SearchItem =
+	| Pick<PostEntity, 'id' | 'boardId' | 'title' | 'content'>
+	| Pick<ReviewEntity, 'id' | 'offeringId' | 'title' | 'comment'>
+	| Pick<SubmissionEntity, 'id' | 'kind' | 'title' | 'content'>;

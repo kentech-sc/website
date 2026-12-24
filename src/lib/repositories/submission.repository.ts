@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, ilike, inArray, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notExists, or, sql } from 'drizzle-orm';
 
-import { firstOrNull } from './repository.utils.js';
+import { containsHtmlText, containsText, firstOrNull } from './repository.utils.js';
 
 import type {
 	SubmissionCreate,
@@ -54,13 +54,12 @@ function kindFilter(kinds: SubmissionKind[]) {
 }
 
 function searchFilter(query: string, kinds: SubmissionKind[]) {
-	const pattern = `%${query}%`;
 	return and(
 		kindFilter(kinds),
 		or(
-			ilike(submissions.title, pattern),
-			ilike(submissions.content, pattern),
-			ilike(submissions.response, pattern)
+			containsText(submissions.title, query),
+			containsHtmlText(submissions.content, query),
+			containsText(submissions.response, query)
 		)
 	);
 }

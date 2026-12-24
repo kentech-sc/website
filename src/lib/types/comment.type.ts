@@ -15,7 +15,11 @@ export interface CommentEntity extends CommentCreate {
 	createdAt: string;
 }
 
-export type Comment = CommentEntity & { displayName: string | null };
+/** 화면에 보내는 형태. 작성자 ID 대신 글쓴이의 댓글인지만 담는다. */
+export type Comment = Omit<CommentEntity, 'userId'> & {
+	displayName: string | null;
+	isPostAuthor: boolean;
+};
 
 export interface CommentPermissions {
 	canDelete: boolean;

@@ -3,6 +3,7 @@ import type { User } from '$lib/types/user.type.js';
 
 import { hasCapability, isOwner } from '$lib/shared/permission.js';
 import { APP_ERROR, ok, ruleFail } from '$lib/shared/rule.js';
+import { canRejoin, getRejoinWaitMessage } from '$lib/shared/withdrawal.js';
 import { UserGroup, type UserGroup as UserGroupType } from '$lib/types/user.type.js';
 
 const validNicknameRegex = /^[가-힣a-zA-Z0-9 ]+$/;
@@ -12,7 +13,9 @@ const protectedGroups: UserGroupType[] = [UserGroup.Manager, UserGroup.Dev];
 
 export function canSignup(existingUser: User | null): RuleResult {
 	if (!existingUser) return ok();
-	return ruleFail(APP_ERROR.CONFLICT, '이미 가입한 사용자입니다.');
+	if (!existingUser.deletedAt) return ruleFail(APP_ERROR.CONFLICT, '이미 가입한 사용자입니다.');
+	if (canRejoin(existingUser.deletedAt)) return ok();
+	return ruleFail(APP_ERROR.FORBIDDEN, getRejoinWaitMessage(existingUser.deletedAt));
 }
 
 export function canChangeNickname(

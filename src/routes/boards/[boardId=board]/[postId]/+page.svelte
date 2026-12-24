@@ -26,13 +26,7 @@
 <section class="page">
 	<BoardHeader {boardId} pageType="detail" />
 
-	<BoardArticle {post} {user} permissions={postPermissions} />
+	<BoardArticle {post} permissions={postPermissions} />
 	<FileList {fileMetas} isEditing={false} />
-	<CommentSection
-		authorId={post.userId}
-		{comments}
-		{user}
-		{commentPermissions}
-		{canCreateComment}
-	/>
+	<CommentSection {comments} {user} {commentPermissions} {canCreateComment} />
 </section>

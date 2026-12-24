@@ -25,7 +25,7 @@ export const posts = communitySchema.table(
 		check('posts_board_check', sql`${table.boardId} in ('notice', 'free', 'bylaw')`),
 		check(
 			'posts_display_type_check',
-			sql`${table.authorNameMode} in ('email', 'realName', 'nickname', 'anonymous')`
+			sql`${table.authorNameMode} in ('realName', 'nickname', 'anonymous')`
 		),
 		check('posts_view_count_check', sql`${table.viewCount} >= 0`),
 		check('posts_comment_count_check', sql`${table.commentCount} >= 0`)
@@ -66,7 +66,7 @@ export const comments = communitySchema.table(
 		index('comments_post_created_idx').on(table.postId, table.createdAt),
 		check(
 			'comments_display_type_check',
-			sql`${table.authorNameMode} in ('email', 'realName', 'nickname', 'anonymous')`
+			sql`${table.authorNameMode} in ('realName', 'nickname', 'anonymous')`
 		)
 	]
 );

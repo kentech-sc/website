@@ -11,6 +11,7 @@
 	import Editor from '$components/Editor.svelte';
 	import FileList from '$components/FileList.svelte';
 	import FormField from '$components/FormField.svelte';
+	import { MAX_FILE_SIZE_LABEL } from '$lib/shared/file-policy.js';
 	import { boardPostPath } from '$lib/shared/paths.js';
 
 	let {
@@ -43,7 +44,9 @@
 
 {#snippet MetaModule()}
 	<div class="module">
-		<AuthorNameSelector {user} authorNameMode={post?.authorNameMode} />
+		{#if !post || post.isAuthor}
+			<AuthorNameSelector {user} authorNameMode={post?.authorNameMode} />
+		{/if}
 		<FormField inputId="title" label="글 제목">
 			<input
 				id="title"
@@ -88,7 +91,7 @@
 	<FileList bind:fileMetas={attachments} isEditing={true} disabled={loading} />
 
 	<p>
-		업로드는 30MB 이하의 파일만 가능합니다.<br />
+		업로드는 {MAX_FILE_SIZE_LABEL} 이하의 파일만 가능합니다.<br />
 		지원 확장자는 PNG, JPG(JPEG), WEBP, PDF, DOCX, XLSX 등 입니다.
 	</p>
 

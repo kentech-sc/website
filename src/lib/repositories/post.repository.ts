@@ -1,6 +1,6 @@
-import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 
-import { asEntity, firstOrNull } from './repository.utils.js';
+import { asEntity, containsHtmlText, containsText, firstOrNull } from './repository.utils.js';
 
 import type { BoardId } from '$lib/types/board.type.js';
 import type {
@@ -40,8 +40,7 @@ async function hydratePosts(rows: PostRow[]): Promise<PostEntity[]> {
 }
 
 function searchFilter(query: string) {
-	const pattern = `%${query}%`;
-	return or(ilike(posts.title, pattern), ilike(posts.content, pattern))!;
+	return or(containsText(posts.title, query), containsHtmlText(posts.content, query))!;
 }
 
 export async function countPostsByBoardId(boardId: BoardId): Promise<number> {

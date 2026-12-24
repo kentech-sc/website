@@ -22,7 +22,13 @@ export interface PostEntity extends PostCreate {
 
 export type PostPreview = Pick<PostEntity, 'id' | 'boardId' | 'title' | 'createdAt'>;
 
-export type Post = PostEntity & { displayName: string | null };
+/** 화면에 보내는 형태. 작성자와 좋아요한 사람의 ID 대신 인원과 본인 여부만 담는다. */
+export type Post = Omit<PostEntity, 'userId' | 'likedBy'> & {
+	displayName: string | null;
+	isAuthor: boolean;
+	likeCount: number;
+	isLiked: boolean;
+};
 
 export interface PostPermissions {
 	canEdit: boolean;

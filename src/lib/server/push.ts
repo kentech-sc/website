@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import webpush from 'web-push';
 
 import type { DiningSlot } from '$lib/types/dining.type.js';
@@ -11,7 +11,7 @@ import type {
 
 import { env as privateEnv } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
-import { pushSubscriptions } from '$lib/server/database/schema.js';
+import { pushSubscriptions, users } from '$lib/server/database/schema.js';
 import { getDatabase } from '$lib/server/db.js';
 import { AppError } from '$lib/server/errors.js';
 import { APP_ERROR } from '$lib/shared/rule.js';
@@ -144,11 +144,24 @@ export async function deleteUserPushSubscription(
 	return rows.length;
 }
 
+/** 탈퇴한 사용자는 로그인할 수 없어 알림을 직접 끌 수 없으므로 탈퇴할 때 모두 지운다. */
+export async function deleteUserPushSubscriptions(userId: string): Promise<void> {
+	await getDatabase().delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+}
+
+/** 탈퇴하지 않은 사용자의 구독만 알림 대상으로 삼는다. */
+function ownedByActiveUser() {
+	return inArray(
+		pushSubscriptions.userId,
+		getDatabase().select({ id: users.id }).from(users).where(isNull(users.deletedAt))
+	);
+}
+
 export async function findUserPushSubscriptions(userId: string): Promise<PushSubscriptionEntity[]> {
 	const rows = await getDatabase()
 		.select()
 		.from(pushSubscriptions)
-		.where(eq(pushSubscriptions.userId, userId));
+		.where(and(eq(pushSubscriptions.userId, userId), ownedByActiveUser()));
 	return rows.map(toPushSubscription);
 }
 
@@ -171,7 +184,7 @@ export async function updateDiningNotificationPreferences(
 }
 
 export async function findAllPushSubscriptions(): Promise<PushSubscriptionEntity[]> {
-	const rows = await getDatabase().select().from(pushSubscriptions);
+	const rows = await getDatabase().select().from(pushSubscriptions).where(ownedByActiveUser());
 	return rows.map(toPushSubscription);
 }
 
@@ -187,7 +200,7 @@ export async function findDiningPushSubscriptions(
 	const rows = await getDatabase()
 		.select()
 		.from(pushSubscriptions)
-		.where(eq(preferenceColumn, true));
+		.where(and(eq(preferenceColumn, true), ownedByActiveUser()));
 	return rows.map(toPushSubscription);
 }
 

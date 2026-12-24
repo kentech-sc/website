@@ -7,6 +7,7 @@
 	import type { Banner } from '$lib/types/banner.type.js';
 
 	import InlineActionForm from '$components/InlineActionForm.svelte';
+	import { DELETE_CONFIRM_MESSAGE } from '$lib/shared/view.js';
 	let {
 		banner,
 		index,
@@ -89,7 +90,7 @@
 			actionName="removeBanner"
 			policy="reload"
 			buttonClass="ui-button is-danger"
-			confirmMessage="이 배너를 삭제할까요? 되돌릴 수 없습니다."
+			confirmMessage={DELETE_CONFIRM_MESSAGE}
 			hiddenFields={[{ name: 'banner-id', value: banner.id }]}
 		>
 			<Trash2 size="0.8rem" />

@@ -12,6 +12,8 @@ import * as DB from '$lib/server/db.js';
 import { setServerFlash } from '$lib/server/flash.js';
 import { FileStorage } from '$lib/server/storage.js';
 import { isLoginRequiredPath, safeRedirectPath, signinPathFor } from '$lib/shared/auth-redirect.js';
+import { getRealNameFromGoogleName } from '$lib/shared/utils.js';
+import { getRejoinWaitMessage } from '$lib/shared/withdrawal.js';
 import * as AuthUsecase from '$lib/usecase/auth.usecase.js';
 
 function requiredEnvironmentVariable(name: string): string {
@@ -73,7 +75,7 @@ const authorizationHandle: Handle = async ({ event, resolve }) => {
 			issuer: 'https://accounts.google.com',
 			subject: session.user.id,
 			email: session.user.email,
-			name: session.user.name.split('/')[0]
+			name: getRealNameFromGoogleName(session.user.name)
 		};
 
 		const user = await AuthUsecase.getOrCreateUser(profile);
@@ -81,7 +83,7 @@ const authorizationHandle: Handle = async ({ event, resolve }) => {
 		if (user.deletedAt) {
 			setServerFlash(event.cookies, {
 				kind: 'error',
-				message: '탈퇴한 계정은 로그인할 수 없습니다.'
+				message: getRejoinWaitMessage(user.deletedAt)
 			});
 			clearAuthSessionCookies(event.cookies);
 			throw redirect(303, '/');

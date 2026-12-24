@@ -7,11 +7,8 @@ import type {
 import type { FilePresence } from '$lib/types/general.type.js';
 import type { PostId } from '$lib/types/post.type.js';
 import type { SubmissionId } from '$lib/types/submission.type.js';
-import type { User } from '$lib/types/user.type.js';
 
 import * as FileMetaRepository from '$lib/repositories/file-meta.repository.js';
-import * as FileMetaRule from '$lib/rules/file-meta.rule.js';
-import { assertRule } from '$lib/server/errors.js';
 import { FileStorage } from '$lib/server/storage.js';
 
 function toFileMeta(fileMetaEntity: FileMetaEntity): FileMeta {
@@ -95,12 +92,7 @@ export async function unlinkArticleFromAllFiles(
 	return await FileMetaRepository.removeArticleIdFromAllFiles(articleId);
 }
 
-export async function cleanupOrphanedFiles(olderThanHours = 24, user: User): Promise<number> {
-	assertRule(FileMetaRule.canCleanupOrphanedFiles(user));
-	return await cleanupOrphanedFilesAsSystem(olderThanHours);
-}
-
-export async function cleanupOrphanedFilesAsSystem(olderThanHours = 24): Promise<number> {
+export async function cleanupOrphanedFiles(olderThanHours = 24): Promise<number> {
 	const cutoffTime = new Date(Date.now() - olderThanHours * 60 * 60 * 1000).toISOString();
 	const orphanedFiles = await FileMetaRepository.findOrphanedFiles(cutoffTime);
 	if (orphanedFiles.length === 0) return 0;

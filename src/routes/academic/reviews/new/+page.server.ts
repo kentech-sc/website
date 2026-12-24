@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 
 import { withActionErrorHandling, withLoadErrorHandling } from '$lib/server/errors.js';
+import { readRequiredText } from '$lib/server/form.js';
 import * as ReviewUsecase from '$lib/usecase/review.usecase.js';
 
 export const load = withLoadErrorHandling(async ({ locals }) => {
@@ -12,18 +13,16 @@ export const actions = {
 		const formData = await request.formData();
 
 		const offeringId = (formData.get('offeringId') ?? '').toString();
-		const title = (formData.get('title') ?? '').toString();
+		const title = readRequiredText(formData, 'title');
 		const score = {
 			assignment: Number(formData.get('assignmentScore')),
 			lecture: Number(formData.get('lectureScore')),
 			exam: Number(formData.get('examScore')),
 			satisfaction: Number(formData.get('satisfactionScore'))
 		};
-		const comment = (formData.get('comment') ?? '').toString();
+		const comment = readRequiredText(formData, 'comment');
 
-		if (!offeringId || !title || !score) {
-			return fail(400, { message: '수강한 개설강좌, 제목, 점수는 필수입니다.' });
-		}
+		if (!offeringId) return fail(400, { message: '수강한 개설강좌를 선택해 주세요.' });
 
 		const { review, ticketIssued } = await ReviewUsecase.createReview(
 			{

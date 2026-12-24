@@ -8,13 +8,13 @@
 	import PenTool from '@lucide/svelte/icons/pen-tool';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
-	import Trash from '@lucide/svelte/icons/trash-2';
 	import DOMPurify from 'isomorphic-dompurify';
 
 	import type { Submission, SubmissionPermissions } from '$lib/types/submission.type.js';
 
 	import { resolve } from '$app/paths';
 	import ArticleHeader from '$components/ArticleHeader.svelte';
+	import DeleteButton from '$components/DeleteButton.svelte';
 	import InlineActionForm from '$components/InlineActionForm.svelte';
 	import {
 		getSubmissionStatusLabel,
@@ -81,6 +81,7 @@
 	{:else}
 		<div
 			class="ui-button"
+			class:is-unavailable={submission.kind === SubmissionKind.Petition && !supported}
 			aria-disabled="true"
 			aria-label={supported ? `${supportLabel} 완료` : `${supportLabel} 불가`}
 		>
@@ -111,18 +112,11 @@
 		</a>
 	{/if}
 	{#if permissions.canDelete}
-		<InlineActionForm
+		<DeleteButton
 			actionName="deleteSubmission"
-			buttonLabel="삭제"
-			buttonClass="ui-button is-icon is-danger"
-			confirmMessage={submission.kind === SubmissionKind.Petition
-				? '이 청원을 삭제할까요? 되돌릴 수 없습니다.'
-				: undefined}
 			hiddenFields={[{ name: 'submission-id', value: submission.id }]}
 			policy={{ kind: 'detail', notFoundRedirectTo: listHref }}
-		>
-			<Trash size="1rem" />
-		</InlineActionForm>
+		/>
 	{/if}
 {/snippet}
 
@@ -193,6 +187,12 @@
 			font-size: 0.7rem;
 			word-break: keep-all;
 		}
+	}
+
+	.is-unavailable {
+		opacity: 0.55;
+		cursor: default;
+		pointer-events: none;
 	}
 
 	.submission-category {

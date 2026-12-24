@@ -1,5 +1,8 @@
 import type { SubmissionStatus } from '$lib/types/submission.type.js';
 
+/** 삭제 버튼을 눌렀을 때 공통으로 묻는 문구 */
+export const DELETE_CONFIRM_MESSAGE = '정말 삭제할까요? 되돌릴 수 없습니다.';
+
 export const SUBMISSION_STATUS_LABELS: Record<SubmissionStatus, string> = {
 	ongoing: '진행 중',
 	pending: '검토 대기',

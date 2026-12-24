@@ -34,7 +34,8 @@ export interface ReviewEntity extends ReviewCreate {
 
 export type ReviewPreview = Pick<ReviewEntity, 'id' | 'title' | 'createdAt'>;
 
-export interface Review extends ReviewEntity {
+/** 화면에 보내는 형태. 강의평가는 익명이므로 작성자 ID를 담지 않는다. */
+export interface Review extends Omit<ReviewEntity, 'userId'> {
 	courseId: CourseId;
 	year: number;
 	term: number;

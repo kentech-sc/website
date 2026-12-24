@@ -31,9 +31,9 @@ export function toSubmissionViews(
 	userIdToUser: Map<string, User>,
 	viewerId: UserId
 ): Submission[] {
-	return submissions.map(({ supporterIds, ...submission }) => {
-		const author = userIdToUser.get(submission.authorId);
-		const responder = submission.responderId ? userIdToUser.get(submission.responderId) : undefined;
+	return submissions.map(({ authorId, responderId, supporterIds, ...submission }) => {
+		const author = userIdToUser.get(authorId);
+		const responder = responderId ? userIdToUser.get(responderId) : undefined;
 
 		return {
 			...submission,

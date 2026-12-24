@@ -3,6 +3,7 @@ import type { BoardId } from '$lib/types/board.type.js';
 import type {
 	Comment,
 	CommentCreate,
+	CommentEntity,
 	CommentId,
 	CommentPermissionMap
 } from '$lib/types/comment.type.js';
@@ -27,7 +28,7 @@ import * as PointService from '$lib/services/point.service.js';
 import * as PostService from '$lib/services/post.service.js';
 import * as ThrottleService from '$lib/services/throttle.service.js';
 import * as UserService from '$lib/services/user.service.js';
-import { hasCapability } from '$lib/shared/permission.js';
+import { hasCapability, isOwner } from '$lib/shared/permission.js';
 import { APP_ERROR } from '$lib/shared/rule.js';
 
 async function getPostLogSnapshot(post: PostEntity) {
@@ -35,6 +36,29 @@ async function getPostLogSnapshot(post: PostEntity) {
 	return {
 		...post,
 		fileIds: files.map((file) => file.id)
+	};
+}
+
+function toPostView(
+	{ userId, likedBy, ...post }: PostEntity & { displayName: string | null },
+	viewer: User
+): Post {
+	return {
+		...post,
+		isAuthor: isOwner(viewer, userId),
+		likeCount: likedBy.length,
+		isLiked: likedBy.includes(viewer.id)
+	};
+}
+
+function toCommentView(
+	{ userId, ...comment }: CommentEntity & { displayName: string | null },
+	post: PostEntity
+): Comment {
+	return {
+		...comment,
+		// 표시 방식이 다르면 익명으로 쓴 쪽이 누구인지 드러나므로 글쓴이로 표시하지 않는다.
+		isPostAuthor: userId === post.userId && comment.authorNameMode === post.authorNameMode
 	};
 }
 
@@ -54,7 +78,7 @@ export async function getBoardPage(boardId: BoardId, page: number, user: User) {
 	const canCreatePost = PostRule.canCreatePost(boardId, user).ok;
 
 	return {
-		postPage: { ...postResult, items: posts } as Page<Post>,
+		postPage: { ...postResult, items: posts.map((post) => toPostView(post, user)) } as Page<Post>,
 		filePresence: filePresence as FilePresence,
 		canCreatePost
 	};
@@ -79,24 +103,29 @@ export async function getPostDetailByPostId(
 	}
 	const postRaw =
 		options?.incrementView === true ? await PostService.viewPostById(postId) : existingPost;
-	const [commentsAsc, files] = await Promise.all([
+	const [commentsNewestFirst, files] = await Promise.all([
 		CommentService.getCommentsByPostId(postId),
 		FileMetaService.getFileMetasByArticleId(postId)
 	]);
-	const commentsRaw = commentsAsc.toReversed();
+	const commentsRaw = commentsNewestFirst.toReversed();
 
-	const filled = await UserService.fillDisplayNames([postRaw, ...commentsRaw]);
-
-	const post = filled[0] as Post;
-	const comments = filled.slice(1) as Comment[];
+	// 익명 번호를 글과 댓글이 함께 쓰도록, 먼저 쓴 순서로 한 번에 이름을 붙인다.
+	const [filledPost, ...filledComments] = await UserService.fillDisplayNames<
+		PostEntity | CommentEntity
+	>([postRaw, ...commentsRaw]);
 
 	return {
-		post,
-		comments,
+		post: toPostView(filledPost as PostEntity & { displayName: string | null }, user),
+		comments: filledComments.map((comment) =>
+			toCommentView(comment as CommentEntity & { displayName: string | null }, postRaw)
+		),
 		files,
-		postPermissions: PostService.getPostPermissions(post, user),
+		postPermissions: PostService.getPostPermissions(postRaw, user),
 		commentPermissions: Object.fromEntries(
-			comments.map((comment) => [comment.id, CommentService.getCommentPermissions(comment, user)])
+			commentsRaw.map((comment) => [
+				comment.id,
+				CommentService.getCommentPermissions(comment, user)
+			])
 		),
 		canCreateComment: hasCapability(user, 'comment.write')
 	};
@@ -144,7 +173,7 @@ export async function editPost(
 	title: string,
 	content: string,
 	user: User,
-	authorNameMode: AuthorNameMode,
+	authorNameMode: AuthorNameMode | null,
 	fileIds: FileId[]
 ): Promise<PostEntity> {
 	return await transaction(async () => {
@@ -156,7 +185,10 @@ export async function editPost(
 			{
 				title,
 				content,
-				authorNameMode
+				// 운영진이 남의 글을 고쳐도 작성자가 고른 표시 방식은 바꾸지 않는다.
+				authorNameMode: isOwner(user, beforePost.userId)
+					? (authorNameMode ?? beforePost.authorNameMode)
+					: beforePost.authorNameMode
 			},
 			user
 		);

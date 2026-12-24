@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 
-import editorActions, { normalizeEditorContent } from '$lib/server/editor.js';
+import editorActions, { readArticleForm } from '$lib/server/editor.js';
 import { withActionErrorHandling, withLoadErrorHandling } from '$lib/server/errors.js';
 import { isSubmissionCategory } from '$lib/shared/submission.js';
 import { AuthorNameMode } from '$lib/types/user.type.js';
@@ -27,25 +27,21 @@ export const actions = {
 		const formData = await request.formData();
 		const category = (formData.get('category') ?? '').toString();
 		const authorNameMode = (formData.get('authorNameMode') ?? '').toString() as AuthorNameMode;
-		const title = (formData.get('title') ?? '').toString();
-		const content = (formData.get('content') ?? '').toString();
 		if (!isSubmissionCategory(category)) {
 			return fail(400, { message: '담당 분야가 올바르지 않습니다.' });
 		}
 		if (!DISPLAY_TYPES.includes(authorNameMode)) {
 			return fail(400, { message: '표시 방식이 올바르지 않습니다.' });
 		}
-		if (!title || !content) return fail(400, { message: '제목과 내용은 필수입니다.' });
-		const fileIds = formData.getAll('fileIds').map(String);
-		const normalized = await normalizeEditorContent(content, fileIds);
+		const { title, content, fileIds } = await readArticleForm(formData);
 		const submission = await FeedbackUsecase.editFeedback(
 			params.submissionId,
 			category,
 			authorNameMode,
 			title,
-			normalized.content,
+			content,
 			locals.user,
-			normalized.fileIds
+			fileIds
 		);
 		throw redirect(302, `/channel/feedback/${submission.id}`);
 	}),

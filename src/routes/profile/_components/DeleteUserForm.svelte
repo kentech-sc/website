@@ -3,6 +3,7 @@
 	import UserRoundX from '@lucide/svelte/icons/user-round-x';
 
 	import ActionForm from '$components/ActionForm.svelte';
+	import { REJOIN_WAIT_DAYS, WITHDRAWN_IDENTITY_RETENTION_MONTHS } from '$lib/shared/withdrawal.js';
 
 	let submitBtn: HTMLButtonElement;
 	let loading = $state(false);
@@ -36,9 +37,17 @@
 		<div class="error container-col">
 			<h5>탈퇴 전 주의사항</h5>
 			<ul>
-				<li>계정 탈퇴는 되돌릴 수 없습니다.</li>
-				<li>개인정보는 즉시 파기되지만, 일부 기록 정보는 6개월간 보관됩니다.</li>
-				<li>게시글과 댓글은 "탈퇴한 사용자"로 표시됩니다.</li>
+				<li>
+					계정 탈퇴는 되돌릴 수 없습니다. {REJOIN_WAIT_DAYS}일 동안 다시 가입할 수 없으며, 이후에는
+					새 계정으로 가입됩니다.
+				</li>
+				<li>
+					부정 이용 방지를 위해 구글 계정 식별번호와 이메일은 {WITHDRAWN_IDENTITY_RETENTION_MONTHS}개월간
+					보관한 뒤 파기합니다.
+				</li>
+				<li>
+					게시글과 댓글은 "탈퇴한 사용자"로 표시되며, 다시 가입해도 새 계정과 연결되지 않습니다.
+				</li>
 				<li>중요한 첨부파일은 탈퇴 전에 직접 삭제해 주세요.</li>
 			</ul>
 		</div>

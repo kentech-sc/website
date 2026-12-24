@@ -1,6 +1,6 @@
-import { and, desc, eq, exists, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, or, sql } from 'drizzle-orm';
 
-import { asEntity, firstOrNull } from './repository.utils.js';
+import { asEntity, containsText, firstOrNull } from './repository.utils.js';
 
 import type { OfferingId } from '$lib/types/academic.type.js';
 import type {
@@ -69,7 +69,6 @@ function filter({ professorId, courseId, query }: ReviewListFilters) {
 	}
 	if (courseId) conditions.push(eq(courseOfferings.courseId, courseId));
 	if (query) {
-		const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
 		const matchingProfessor = getDatabase()
 			.select({ id: professors.id })
 			.from(courseOfferingProfessors)
@@ -77,15 +76,15 @@ function filter({ professorId, courseId, query }: ReviewListFilters) {
 			.where(
 				and(
 					eq(courseOfferingProfessors.offeringId, reviews.offeringId),
-					ilike(professors.name, pattern)
+					containsText(professors.name, query)
 				)
 			);
 		conditions.push(
 			or(
-				ilike(reviews.title, pattern),
-				ilike(courses.name, pattern),
-				ilike(courseOfferings.courseId, pattern),
-				ilike(courseOfferings.subtitle, pattern),
+				containsText(reviews.title, query),
+				containsText(courses.name, query),
+				containsText(courseOfferings.courseId, query),
+				containsText(courseOfferings.subtitle, query),
 				exists(matchingProfessor)
 			)!
 		);
@@ -93,8 +92,8 @@ function filter({ professorId, courseId, query }: ReviewListFilters) {
 	return and(...conditions);
 }
 
-function reviewTextMatches(pattern: string) {
-	return or(ilike(reviews.title, pattern), ilike(reviews.comment, pattern))!;
+function reviewTextMatches(query: string) {
+	return or(containsText(reviews.title, query), containsText(reviews.comment, query))!;
 }
 
 export async function countReviews(filters: ReviewListFilters = {}): Promise<number> {
@@ -111,7 +110,7 @@ export async function countReviewsByQuery(query: string): Promise<number> {
 	const [result] = await getDatabase()
 		.select({ count: sql<number>`count(*)::int` })
 		.from(reviews)
-		.where(reviewTextMatches(`%${query}%`));
+		.where(reviewTextMatches(query));
 	return result.count;
 }
 
@@ -236,7 +235,7 @@ export async function searchReviewsByQuery(
 	const rows = await getDatabase()
 		.select()
 		.from(reviews)
-		.where(reviewTextMatches(`%${query}%`))
+		.where(reviewTextMatches(query))
 		.orderBy(desc(reviews.createdAt))
 		.offset(skip)
 		.limit(limit);

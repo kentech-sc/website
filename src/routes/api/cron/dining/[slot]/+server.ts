@@ -1,15 +1,11 @@
 import { json } from '@sveltejs/kit';
 
-import { env as privateEnv } from '$env/dynamic/private';
+import { isAuthorizedCronRequest } from '$lib/server/cron.js';
 import * as Push from '$lib/server/push.js';
 import * as DiningUsecase from '$lib/usecase/dining.usecase.js';
 
-function isAuthorizedCronRequest(request: Request): boolean {
-	return request.headers.get('authorization') === `Bearer ${privateEnv.CRON_SECRET}`;
-}
-
 export const GET = async ({ params, request }) => {
-	if (!privateEnv.CRON_SECRET || !isAuthorizedCronRequest(request)) {
+	if (!isAuthorizedCronRequest(request)) {
 		return json({ message: '허용되지 않은 요청입니다.' }, { status: 401 });
 	}
 
